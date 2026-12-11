@@ -11,7 +11,7 @@ Deploys a service on Render through a deploy hook, or only verifies an already-d
 | Input | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `system-name` | string | yes | | System name, used in the concurrency group and summary. |
-| `environment` | string | yes | | Environment label. The generator passes `uat` or `production`. |
+| `environment` | string | no | `""` | Deprecated display label. Required only when `environment-id` is not set; the job names itself after `environment-name` when it is. AlphaCI stops sending it once a tag with this change is its default central workflow ref. |
 | `branch` | string | yes | | Branch being deployed. Selects the per-branch secrets in untargeted mode. |
 | `environment-id` | string | no | `""` | AlphaCI environment ID. If set, `environment-name` and `target-id` are required too. |
 | `environment-name` | string | no | `""` | Protected GitHub Environment the job binds to. Validated by the caller. |
@@ -57,7 +57,7 @@ All optional.
 
 Workflow: `contents: read`. No extra permissions are needed from the caller.
 
-Concurrency group `render-deploy-<target-id or environment>-<system-name>`, never cancelled in progress.
+Concurrency group `render-deploy-<target-id, else environment, else branch>-<system-name>`, never cancelled in progress.
 
 ## Jobs
 
