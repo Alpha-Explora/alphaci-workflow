@@ -13,9 +13,10 @@ on:
         type: string
         description: "System name for display"
       environment:
-        required: true
+        required: false
         type: string
-        description: "Deployment environment (dev|uat|production)"
+        default: ""
+        description: "Deprecated display label (dev|uat|production); required only when environment-id is not supplied"
       branch:
         required: true
         type: string
@@ -134,12 +135,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: render-deploy-${{ inputs.target-id || inputs.environment }}-${{ inputs.system-name }}
+  group: render-deploy-${{ inputs.target-id || inputs.environment || inputs.branch }}-${{ inputs.system-name }}
   cancel-in-progress: false
 
 jobs:
   render-deploy:
-    name: "Deploy to Render (${{ inputs.environment }})"
+    name: "Deploy to Render (${{ inputs.environment-name || inputs.environment }})"
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: ${{ inputs.environment-id != '' && inputs.environment-name || null }}
@@ -159,6 +160,7 @@ jobs:
         env:
           DEPLOY_MODE: ${{ inputs.deploy-mode }}
           BRANCH: ${{ inputs.branch }}
+          ENVIRONMENT_LABEL: ${{ inputs.environment }}
           ENVIRONMENT_ID: ${{ inputs.environment-id }}
           ENVIRONMENT_NAME: ${{ inputs.environment-name }}
           TARGET_ID: ${{ inputs.target-id }}
@@ -184,6 +186,10 @@ jobs:
           for value in "${ENVIRONMENT_ID}" "${ENVIRONMENT_NAME}" "${TARGET_ID}"; do
             if [ -n "${value}" ]; then any_id=true; fi
           done
+          if [ "${any_id}" = "false" ] && [ -z "${ENVIRONMENT_LABEL}" ]; then
+            echo "::error::Pass environment-id, environment-name, and target-id, or the deprecated environment label."
+            exit 1
+          fi
           if [ "${any_id}" = "true" ]; then
             if [ -z "${ENVIRONMENT_ID}" ] || [ -z "${ENVIRONMENT_NAME}" ] || [ -z "${TARGET_ID}" ]; then
               echo "::error::environment-id, environment-name, and target-id must be supplied together."
@@ -513,7 +519,7 @@ jobs:
           {
             echo "## Render Deployment"
             echo "- System: ${{ inputs.system-name }}"
-            echo "- Environment: ${{ inputs.environment }}"
+            echo "- Environment: ${{ inputs.environment-name || inputs.environment }}"
             echo "- Branch: ${{ inputs.branch }}"
             if [ -n "${ENVIRONMENT_ID}" ]; then
               echo "- Environment ID: ${ENVIRONMENT_ID}"
