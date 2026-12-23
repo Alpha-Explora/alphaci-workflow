@@ -378,4 +378,5 @@ jobs:
             ${{ inputs.working-directory }}/ci-artifacts/android/*.apk
             ${{ inputs.working-directory }}/ci-artifacts/android/*.aab
           if-no-files-found: error
-          retention-days: 14
+          # Maestro reads this in the same run. It is large, so it is not kept.
+          retention-days: 1

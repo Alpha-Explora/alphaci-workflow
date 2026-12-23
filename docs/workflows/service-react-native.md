@@ -35,6 +35,9 @@ optional production approval gate.
 | `production-staging-url` | string | no | `""` | URL shown by the production gate. |
 | `enable-android-release` | boolean | no | `false` | Build a signed Android release after the checks pass. |
 | `android-application-id` | string | no | `""` | Production application ID. Required for a release. |
+| `mobile-api-url-dev` | string | no | `""` | API address for `dev` and `test` releases. |
+| `mobile-api-url-uat` | string | no | `""` | API address for `uat` releases. |
+| `mobile-api-url-main` | string | no | `""` | API address for `main` releases. |
 | `android-release-format` | string | no | `apk` | Only `apk` is supported. |
 
 ## Secrets
@@ -76,7 +79,9 @@ jobs:
 - The customer template reads `REQUIRE_PRODUCTION_APPROVAL` and
   `PRODUCTION_STAGING_URL` from repository variables. It turns the Android
   release on when `ANDROID_RELEASE_ENABLED` is `true` and passes
-  `ANDROID_APPLICATION_ID`.
+  `ANDROID_APPLICATION_ID` and the `MOBILE_API_URL_*` variables.
+- The debug build that Maestro tests uses the app's default API address. Only the
+  release build gets the branch address.
 - On this branch the customer template pins internal-v1, except the access check,
   which stays on 1. On main everything pins 1.
 - The iOS jobs run on `macos-15` with Xcode 26.2 regardless of the `ios-*`

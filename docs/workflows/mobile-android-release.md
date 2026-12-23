@@ -15,6 +15,9 @@ signs the result with Android SDK tools only.
 | `system-dir` | string | no | `.` | Directory that holds the app. |
 | `system-name` | string | yes | | Display name, used in artifact and file names. |
 | `application-id` | string | yes | | Production application ID, such as `com.company.app`. |
+| `api-url-dev` | string | no | `""` | API address for `dev` and `test` releases. |
+| `api-url-uat` | string | no | `""` | API address for `uat` releases. |
+| `api-url-main` | string | no | `""` | API address for `main` releases. |
 | `release-format` | string | no | `apk` | Only `apk` is supported. |
 | `version-name` | string | no | `""` | Version shown to users. Empty uses `version` in `package.json`. |
 | `node-version` | number | no | `24` | Node.js version. |
@@ -36,6 +39,7 @@ signs the result with Android SDK tools only.
 | `application-id` | Application ID that was built, with the branch suffix. |
 | `version-code` | Android version code. |
 | `version-name` | Android version name. |
+| `api-url` | API address built into the app. |
 | `artifact-name` | Artifact that holds the signed APK, `<system-name>-android-apk`. |
 
 ## Permissions
@@ -47,17 +51,20 @@ Workflow: `contents: read`.
 | Job | Runs when | What it does |
 | --- | --- | --- |
 | `build` | always | Resolves the application ID and version, installs dependencies, runs `:app:assembleRelease` and uploads the unsigned APK for one day. |
-| `sign` | `build` succeeded | Checks the APK has the requested ID and version and is not debuggable, aligns it for 16 KB pages, signs it, verifies the signature and uploads it with a SHA-256 file for 30 days. |
+| `sign` | `build` succeeded | Checks the APK has the requested ID, version and API address and is not debuggable, aligns it for 16 KB pages, signs it, verifies the signature and uploads it with a SHA-256 file for 30 days. |
 
 ## Branches
 
-| Branch | Application ID |
-| --- | --- |
-| `dev`, `test` | `<application-id>.dev` |
-| `uat` | `<application-id>.uat` |
-| `main` | `<application-id>` |
+| Branch | Application ID | API address | `RN_PUBLIC_APP_ENV` |
+| --- | --- | --- | --- |
+| `dev`, `test` | `<application-id>.dev` | `api-url-dev` | `development` |
+| `uat` | `<application-id>.uat` | `api-url-uat` | `staging` |
+| `main` | `<application-id>` | `api-url-main` | `production` |
 
 Any other branch fails. The separate IDs let one phone hold all three builds.
+
+The release fails when the address for its branch is empty, is not `https`, has a
+login or query, or is an `example.com` address.
 
 ## App requirements
 
@@ -71,6 +78,11 @@ starter already does.
 | `alphaciVersionName` | `versionName` |
 | `alphaciUnsigned` | No `signingConfig` for the release build when `true` |
 
+The JavaScript must also take `RN_PUBLIC_API_BASE_URL` and `RN_PUBLIC_APP_ENV` from
+the build environment. The starter does this in `babel.config.js` with
+`babel-plugin-transform-inline-environment-variables`. The `sign` job fails when the
+address is not in the APK.
+
 ## Example
 
 ```yaml
@@ -80,6 +92,9 @@ jobs:
     with:
       system-name: mobile
       application-id: com.company.app
+      api-url-dev: https://dev-api.company.com
+      api-url-uat: https://uat-api.company.com
+      api-url-main: https://api.company.com
     secrets: inherit
 ```
 
@@ -87,6 +102,8 @@ jobs:
 
 - The version code is the run number times 100 plus the run attempt. It restarts
   if the calling workflow file is renamed, and Android then refuses the update.
+- The API address can be read from the APK. Do not put a key or password in it.
+- Changing an address needs a new release. Installed apps keep the old one.
 - Keep a backup of the keystore. Without it, a new APK cannot update an
   installed one.
 - `secrets: inherit` works only when the calling repository belongs to the same

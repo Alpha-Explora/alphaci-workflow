@@ -55,5 +55,7 @@ jobs:
 
 ## Notes
 
+- The artifact is kept for one day. Rerun the whole pipeline, not only Maestro,
+  after that.
 - A run that produces neither an APK nor an AAB fails when `upload-artifact` is
   true.

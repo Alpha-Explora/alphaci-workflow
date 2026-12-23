@@ -87,4 +87,7 @@ jobs:
       production-staging-url: ${{ vars.PRODUCTION_STAGING_URL || '' }}
       enable-android-release: ${{ vars.ANDROID_RELEASE_ENABLED == 'true' }}
       android-application-id: ${{ vars.ANDROID_APPLICATION_ID || '' }}
+      mobile-api-url-dev: ${{ vars.MOBILE_API_URL_DEV || '' }}
+      mobile-api-url-uat: ${{ vars.MOBILE_API_URL_UAT || '' }}
+      mobile-api-url-main: ${{ vars.MOBILE_API_URL_MAIN || '' }}
     secrets: inherit

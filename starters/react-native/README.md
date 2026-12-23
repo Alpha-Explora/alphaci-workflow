@@ -51,13 +51,13 @@ npm run maestro:test:ios
 
 ## Runtime config
 
-Copy `.env.example` to `.env` and adjust:
+Set these as environment variables before you build. `.env.example` lists example values:
 
 - `RN_PUBLIC_APP_NAME`
 - `RN_PUBLIC_APP_ENV`
 - `RN_PUBLIC_API_BASE_URL`
 
-Important: unlike Expo managed workflow, bare React Native does not automatically inject `.env` into native runtime by default. This template includes safe fallbacks in `src/config/appConfig.ts`, and `.env` values are reliable in Node-based contexts (tests/CI). If you need `.env` injected at app runtime, add an env bridge library (for example `react-native-config`) as a project decision.
+Babel writes these values into the app when it is built, so changing one needs a new build. Anyone can read them in the finished app, so never put a secret in them. `.env` files are not loaded automatically. The AlphaCI release sets `RN_PUBLIC_API_BASE_URL` and `RN_PUBLIC_APP_ENV` for each branch.
 
 ## Central pipeline caller
 

@@ -108,6 +108,21 @@ on:
         type: string
         default: ""
         description: "Production Android application ID (required for a release)"
+      mobile-api-url-dev:
+        required: false
+        type: string
+        default: ""
+        description: "API address built into dev and test releases"
+      mobile-api-url-uat:
+        required: false
+        type: string
+        default: ""
+        description: "API address built into uat releases"
+      mobile-api-url-main:
+        required: false
+        type: string
+        default: ""
+        description: "API address built into main releases"
       android-release-format:
         required: false
         type: string
@@ -154,6 +169,9 @@ jobs:
       system-name: ${{ inputs.service-name }}
       application-id: ${{ inputs.android-application-id }}
       release-format: ${{ inputs.android-release-format }}
+      api-url-dev: ${{ inputs.mobile-api-url-dev }}
+      api-url-uat: ${{ inputs.mobile-api-url-uat }}
+      api-url-main: ${{ inputs.mobile-api-url-main }}
       node-version: ${{ inputs.node-version }}
       java-version: ${{ inputs.java-version }}
     secrets: inherit

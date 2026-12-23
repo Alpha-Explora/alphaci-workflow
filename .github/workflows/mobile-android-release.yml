@@ -17,6 +17,21 @@ on:
         required: true
         type: string
         description: "Production application ID; dev, test and uat builds add a suffix"
+      api-url-dev:
+        required: false
+        type: string
+        default: ""
+        description: "API address built into dev and test releases"
+      api-url-uat:
+        required: false
+        type: string
+        default: ""
+        description: "API address built into uat releases"
+      api-url-main:
+        required: false
+        type: string
+        default: ""
+        description: "API address built into main releases"
       release-format:
         required: false
         type: string
@@ -60,6 +75,9 @@ on:
       version-name:
         description: "Android version name that was built"
         value: ${{ jobs.build.outputs.version-name }}
+      api-url:
+        description: "API address built into the app"
+        value: ${{ jobs.build.outputs.api-url }}
       artifact-name:
         description: "Artifact that holds the signed APK"
         value: ${{ jobs.sign.outputs.artifact-name }}
@@ -77,6 +95,7 @@ jobs:
       application-id: ${{ steps.release.outputs.application-id }}
       version-code: ${{ steps.release.outputs.version-code }}
       version-name: ${{ steps.release.outputs.version-name }}
+      api-url: ${{ steps.release.outputs.api-url }}
     defaults:
       run:
         working-directory: ./${{ inputs.system-dir }}
@@ -91,6 +110,9 @@ jobs:
         env:
           APPLICATION_ID: ${{ inputs.application-id }}
           RELEASE_FORMAT: ${{ inputs.release-format }}
+          API_URL_DEV: ${{ inputs.api-url-dev }}
+          API_URL_UAT: ${{ inputs.api-url-uat }}
+          API_URL_MAIN: ${{ inputs.api-url-main }}
           VERSION_NAME: ${{ inputs.version-name }}
         run: |
           if [ "${RELEASE_FORMAT}" != "apk" ]; then
@@ -99,9 +121,9 @@ jobs:
           fi
 
           case "${GITHUB_REF_NAME}" in
-            dev|test) SUFFIX=".dev" ;;
-            uat) SUFFIX=".uat" ;;
-            main) SUFFIX="" ;;
+            dev|test) SUFFIX=".dev"; APP_ENV="development"; API_NAME="DEV"; API_URL="${API_URL_DEV}" ;;
+            uat) SUFFIX=".uat"; APP_ENV="staging"; API_NAME="UAT"; API_URL="${API_URL_UAT}" ;;
+            main) SUFFIX=""; APP_ENV="production"; API_NAME="MAIN"; API_URL="${API_URL_MAIN}" ;;
             *)
               echo "::error::Android releases run on dev, test, uat or main. Current: ${GITHUB_REF_NAME}"
               exit 1
@@ -111,6 +133,20 @@ jobs:
           APPLICATION_ID="${APPLICATION_ID}${SUFFIX}"
           if ! [[ "${APPLICATION_ID}" =~ ^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$ ]]; then
             echo "::error::'${APPLICATION_ID}' is not a valid Android application ID. Set one such as com.company.app."
+            exit 1
+          fi
+
+          # The address is fixed in the APK, so a wrong one needs a new release.
+          if [ -z "${API_URL}" ]; then
+            echo "::error::No API address for ${GITHUB_REF_NAME}. Set the MOBILE_API_URL_${API_NAME} repository variable."
+            exit 1
+          fi
+          if ! [[ "${API_URL}" =~ ^https://([A-Za-z0-9-]+\.)+[A-Za-z0-9-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$ ]]; then
+            echo "::error::MOBILE_API_URL_${API_NAME} must be an https address such as https://api.company.com, without a login or query."
+            exit 1
+          fi
+          if [[ "${API_URL}" =~ ^https://([^/:]+\.)?example\.(com|net|org)(:|/|$) ]]; then
+            echo "::error::MOBILE_API_URL_${API_NAME} is still the example address. Set the address of your backend."
             exit 1
           fi
 
@@ -134,6 +170,8 @@ jobs:
             echo "application-id=${APPLICATION_ID}"
             echo "version-code=${VERSION_CODE}"
             echo "version-name=${VERSION_NAME}"
+            echo "api-url=${API_URL}"
+            echo "app-env=${APP_ENV}"
           } >> "$GITHUB_OUTPUT"
 
       - name: Setup Node.js ${{ inputs.node-version }}
@@ -167,6 +205,8 @@ jobs:
           APPLICATION_ID: ${{ steps.release.outputs.application-id }}
           VERSION_CODE: ${{ steps.release.outputs.version-code }}
           VERSION_NAME: ${{ steps.release.outputs.version-name }}
+          RN_PUBLIC_API_BASE_URL: ${{ steps.release.outputs.api-url }}
+          RN_PUBLIC_APP_ENV: ${{ steps.release.outputs.app-env }}
         run: |
           cd android
           chmod +x gradlew
@@ -220,6 +260,7 @@ jobs:
           APPLICATION_ID: ${{ needs.build.outputs.application-id }}
           VERSION_CODE: ${{ needs.build.outputs.version-code }}
           VERSION_NAME: ${{ needs.build.outputs.version-name }}
+          API_URL: ${{ needs.build.outputs.api-url }}
         run: |
           for NAME in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS; do
             if [ -z "${!NAME}" ]; then
@@ -249,6 +290,13 @@ jobs:
             exit 1
           fi
 
+          # An app that ignores RN_PUBLIC_API_BASE_URL would ship with another address.
+          FOUND="$(unzip -p unsigned/app.apk assets/index.android.bundle | grep -acF -- "${API_URL}" || true)"
+          if [ "${FOUND:-0}" -eq 0 ]; then
+            echo "::error::The APK does not contain the API address ${API_URL}. The app must read RN_PUBLIC_API_BASE_URL at build time; see docs/workflows/mobile-android-release.md."
+            exit 1
+          fi
+
           SLUG="$(tr '[:upper:]' '[:lower:]' <<< "${SYSTEM_NAME}" | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//')"
           APK="${SLUG:-app}-${VERSION_NAME}-${VERSION_CODE}.apk"
           mkdir -p signed
@@ -271,6 +319,7 @@ jobs:
             echo "| --- | --- |"
             echo "| App ID | ${APPLICATION_ID} |"
             echo "| Version | ${VERSION_NAME} (${VERSION_CODE}) |"
+            echo "| API address | ${API_URL} |"
             echo "| File | ${APK} |"
             echo "| SHA-256 | $(cut -d' ' -f1 "signed/${APK}.sha256") |"
             echo ""
