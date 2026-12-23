@@ -331,6 +331,12 @@ jobs:
 
           if [ -n "${CUSTOM_ANDROID_BUILD_COMMAND}" ]; then
             echo "â„¹ï¸ Running custom Android build command."
+            if [ -f "./gradlew" ]; then
+              chmod +x ./gradlew
+            fi
+            if [ -f "android/gradlew" ]; then
+              chmod +x android/gradlew
+            fi
             bash -c "${CUSTOM_ANDROID_BUILD_COMMAND}"
             exit 0
           fi

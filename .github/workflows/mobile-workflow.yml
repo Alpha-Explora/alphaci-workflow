@@ -364,7 +364,17 @@ jobs:
           java-version: ${{ inputs.java-version }}
 
       - name: Build Android app binary
-        run: ${{ inputs.android-build-command }}
+        env:
+          CUSTOM_ANDROID_BUILD_COMMAND: ${{ inputs.android-build-command }}
+        run: |
+          if [ -f "./gradlew" ]; then
+            chmod +x ./gradlew
+          fi
+          if [ -f "android/gradlew" ]; then
+            chmod +x android/gradlew
+          fi
+
+          bash -lc "${CUSTOM_ANDROID_BUILD_COMMAND}"
 
       - name: Normalize Android APK path for Maestro
         run: |

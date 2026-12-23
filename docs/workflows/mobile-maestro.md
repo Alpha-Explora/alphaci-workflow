@@ -59,5 +59,8 @@ jobs:
   `--exclude-tags ios` is added.
 - If a flow declares an `appId` that is not installed on the emulator, the run
   fails before Maestro starts.
+- The emulator uses KVM when the runner has it. A failed emulator run is retried once.
+- The run fails if the app crashes or never reaches the foreground after launch.
+- The Maestro command stops after 900 seconds.
 - With `skip-build: false`, the default build command expects `gradlew` in
   `working-directory`.
