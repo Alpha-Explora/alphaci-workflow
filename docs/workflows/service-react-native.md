@@ -2,12 +2,13 @@
 
 Runs the CI pipeline for one React Native app. It runs the React Native mobile
 pipeline (standard check, unit tests, lint, security scan, Android and iOS
-simulator builds, Maestro E2E), then an optional production approval gate.
+simulator builds, Maestro E2E), then an optional signed Android release and an
+optional production approval gate.
 
 - Source: `.github/workflows/service-react-native.yml`
 - Trigger: `workflow_call`
 - Used by: the customer template `workflow-templates/customer/react-native-service-pipeline.yml`. AlphaCI renders that template for the existing-repository setup pull request and for the catalog generate API. New projects use the staged generator, which does not call this workflow.
-- Calls: [mobile-react-native.yml](mobile-react-native.md), [production-gate.yml](production-gate.md)
+- Calls: [mobile-react-native.yml](mobile-react-native.md), [mobile-android-release.yml](mobile-android-release.md), [production-gate.yml](production-gate.md)
 
 ## Inputs
 
@@ -32,10 +33,15 @@ simulator builds, Maestro E2E), then an optional production approval gate.
 | `ios-xcode-fallbacks` | string | no | `16.3,16.2,26.2` | Passed to `mobile-react-native.yml`, which does not use it. |
 | `require-production-approval` | boolean | no | `false` | Run the production gate. |
 | `production-staging-url` | string | no | `""` | URL shown by the production gate. |
+| `enable-android-release` | boolean | no | `false` | Build a signed Android release after the checks pass. |
+| `android-application-id` | string | no | `""` | Production application ID. Required for a release. |
+| `android-release-format` | string | no | `apk` | Only `apk` is supported. |
 
 ## Secrets
 
-None declared. The `mobile` job uses `secrets: inherit`.
+None declared. The `mobile` and `android-release` jobs use `secrets: inherit`. A
+release needs the `ANDROID_*` secrets in
+[mobile-android-release.yml](mobile-android-release.md).
 
 ## Outputs
 
@@ -43,16 +49,14 @@ None.
 
 ## Permissions
 
-Workflow: `contents: read`. The nested `android-build` job in
-`mobile-react-native.yml` asks for `packages: write` and
-`security-events: write`. The calling job must grant these, or GitHub rejects
-the run at startup.
+Workflow: `contents: read`.
 
 ## Jobs
 
 | Job | Runs when | What it does |
 | --- | --- | --- |
 | `mobile` | always | Calls `mobile-react-native.yml`. |
+| `android-release` | `enable-android-release` is true, `mobile` succeeded, and the run is a push or manual run on `dev`, `test`, `uat` or `main` | Calls `mobile-android-release.yml`. |
 | `production-gate` | `require-production-approval` is true and `mobile` succeeded | Calls `production-gate.yml` with `app-type: mobile`. |
 
 ## Example
@@ -61,10 +65,6 @@ the run at startup.
 jobs:
   pipeline:
     uses: Alpha-Explora/alphaci-workflow/.github/workflows/service-react-native.yml@v1
-    permissions:
-      contents: read
-      packages: write
-      security-events: write
     with:
       service-name: mobile
       enable-maestro-ios: false
@@ -74,6 +74,9 @@ jobs:
 ## Notes
 
 - The customer template reads `REQUIRE_PRODUCTION_APPROVAL` and
-  `PRODUCTION_STAGING_URL` from repository variables.
+  `PRODUCTION_STAGING_URL` from repository variables. It turns the Android
+  release on when `ANDROID_RELEASE_ENABLED` is `true` and passes
+  `ANDROID_APPLICATION_ID`.
+- On this branch the customer template pins `internal-v1`. On `main` it pins `v1`.
 - The iOS jobs run on `macos-15` with Xcode 26.2 regardless of the `ios-*`
   inputs.

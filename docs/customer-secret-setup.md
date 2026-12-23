@@ -73,6 +73,8 @@ Files rendered from `workflow-templates/customer/` read different names.
 | `UAT_BASE_URL`, `UAT_HEALTHCHECK_URL`, `UAT_COMMAND`, `UAT_DEPLOY_COMMAND`, `REQUIRE_UAT_APPROVAL` | variables | **Customer** | the UAT stage of the `*-service-pipeline` templates |
 | `REQUIRE_PRODUCTION_APPROVAL`, `PRODUCTION_STAGING_URL` | variables | **Customer** | `production-gate.yml` through the service pipelines |
 | `EAS_BUILD_COMMAND` | variable | **Customer** | `expo-service-pipeline` |
+| `ANDROID_RELEASE_ENABLED`, `ANDROID_APPLICATION_ID` | variables | **Customer** | `react-native-service-pipeline`: `true` turns on the signed APK, built under this application ID |
+| `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | secrets | **Customer** | `mobile-android-release.yml`, to sign the APK. `ANDROID_KEY_PASSWORD` defaults to the keystore password |
 
 The `be-*`, `fe-*` and `dotnet-service-pipeline` templates also deploy with `gcp-cloud-run-deploy.yml`
 and read the `ALPHACI_GCP_*`, `ALPHACI_ARTIFACT_REGISTRY_REPOSITORY`, `ALPHACI_CLOUD_RUN_SERVICE`,

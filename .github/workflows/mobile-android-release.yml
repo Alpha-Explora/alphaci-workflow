@@ -1,0 +1,286 @@
+# Contract: docs/workflows/mobile-android-release.md
+name: "Reusable: Mobile Android Release"
+
+on:
+  workflow_call:
+    inputs:
+      system-dir:
+        required: false
+        type: string
+        default: "."
+        description: "React Native project directory"
+      system-name:
+        required: true
+        type: string
+        description: "System name for artifacts/display"
+      application-id:
+        required: true
+        type: string
+        description: "Production application ID; dev, test and uat builds add a suffix"
+      release-format:
+        required: false
+        type: string
+        default: "apk"
+        description: "Release format. Only apk is supported"
+      version-name:
+        required: false
+        type: string
+        default: ""
+        description: "Version shown to users (default: version in package.json)"
+      node-version:
+        required: false
+        type: number
+        default: 24
+        description: "Node.js version"
+      java-version:
+        required: false
+        type: string
+        default: "17"
+        description: "JDK version"
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        required: false
+        description: "Base64 of the signing keystore"
+      ANDROID_KEYSTORE_PASSWORD:
+        required: false
+        description: "Keystore password"
+      ANDROID_KEY_ALIAS:
+        required: false
+        description: "Key alias in the keystore"
+      ANDROID_KEY_PASSWORD:
+        required: false
+        description: "Key password (default: the keystore password)"
+    outputs:
+      application-id:
+        description: "Application ID that was built"
+        value: ${{ jobs.build.outputs.application-id }}
+      version-code:
+        description: "Android version code that was built"
+        value: ${{ jobs.build.outputs.version-code }}
+      version-name:
+        description: "Android version name that was built"
+        value: ${{ jobs.build.outputs.version-name }}
+      artifact-name:
+        description: "Artifact that holds the signed APK"
+        value: ${{ jobs.sign.outputs.artifact-name }}
+
+permissions:
+  contents: read
+
+jobs:
+  # Runs the app's own code and dependencies, so it never receives a signing secret.
+  build:
+    name: "Build unsigned APK"
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      application-id: ${{ steps.release.outputs.application-id }}
+      version-code: ${{ steps.release.outputs.version-code }}
+      version-name: ${{ steps.release.outputs.version-name }}
+    defaults:
+      run:
+        working-directory: ./${{ inputs.system-dir }}
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Resolve release settings
+        id: release
+        env:
+          APPLICATION_ID: ${{ inputs.application-id }}
+          RELEASE_FORMAT: ${{ inputs.release-format }}
+          VERSION_NAME: ${{ inputs.version-name }}
+        run: |
+          if [ "${RELEASE_FORMAT}" != "apk" ]; then
+            echo "::error::release-format '${RELEASE_FORMAT}' is not supported. Use apk."
+            exit 1
+          fi
+
+          case "${GITHUB_REF_NAME}" in
+            dev|test) SUFFIX=".dev" ;;
+            uat) SUFFIX=".uat" ;;
+            main) SUFFIX="" ;;
+            *)
+              echo "::error::Android releases run on dev, test, uat or main. Current: ${GITHUB_REF_NAME}"
+              exit 1
+              ;;
+          esac
+
+          APPLICATION_ID="${APPLICATION_ID}${SUFFIX}"
+          if ! [[ "${APPLICATION_ID}" =~ ^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$ ]]; then
+            echo "::error::'${APPLICATION_ID}' is not a valid Android application ID. Set one such as com.company.app."
+            exit 1
+          fi
+
+          if [ -z "${VERSION_NAME}" ]; then
+            VERSION_NAME="$(jq -r '.version // empty' package.json)"
+          fi
+          if ! [[ "${VERSION_NAME}" =~ ^[0-9A-Za-z][0-9A-Za-z.+_-]{0,49}$ ]]; then
+            echo "::error::'${VERSION_NAME}' is not a valid version name. Set version in package.json."
+            exit 1
+          fi
+
+          # Android refuses an update whose version code is not higher. The run
+          # number rises with every run and the attempt with every rerun.
+          if [ "${GITHUB_RUN_ATTEMPT}" -gt 99 ]; then
+            echo "::error::This run was retried more than 99 times. Start a new run."
+            exit 1
+          fi
+          VERSION_CODE=$(( GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT ))
+
+          {
+            echo "application-id=${APPLICATION_ID}"
+            echo "version-code=${VERSION_CODE}"
+            echo "version-name=${VERSION_NAME}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Setup Node.js ${{ inputs.node-version }}
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ inputs.node-version }}
+
+      - name: Install Dependencies
+        run: |
+          if [ -f yarn.lock ]; then
+            corepack enable
+            yarn install --immutable || yarn install --frozen-lockfile
+          elif [ -f pnpm-lock.yaml ]; then
+            corepack enable
+            pnpm install --frozen-lockfile
+          else
+            npm ci --ignore-scripts
+          fi
+
+      - name: Setup JDK ${{ inputs.java-version }}
+        uses: actions/setup-java@v5
+        with:
+          distribution: "temurin"
+          java-version: ${{ inputs.java-version }}
+
+      - name: Setup Gradle Cache
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Build release APK
+        env:
+          APPLICATION_ID: ${{ steps.release.outputs.application-id }}
+          VERSION_CODE: ${{ steps.release.outputs.version-code }}
+          VERSION_NAME: ${{ steps.release.outputs.version-name }}
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease --no-daemon --stacktrace \
+            "-PalphaciUnsigned=true" \
+            "-PalphaciApplicationId=${APPLICATION_ID}" \
+            "-PalphaciVersionCode=${VERSION_CODE}" \
+            "-PalphaciVersionName=${VERSION_NAME}"
+
+      - name: Stage APK
+        run: |
+          mapfile -t APKS < <(find android/app/build/outputs/apk/release -type f -name '*.apk')
+          if [ "${#APKS[@]}" -ne 1 ]; then
+            echo "::error::Expected one release APK, found ${#APKS[@]}. Per-architecture APK splits are not supported."
+            exit 1
+          fi
+          mkdir -p "${RUNNER_TEMP}/unsigned"
+          cp "${APKS[0]}" "${RUNNER_TEMP}/unsigned/app.apk"
+
+      - name: Upload unsigned APK
+        uses: actions/upload-artifact@v6
+        with:
+          name: ${{ inputs.system-name }}-android-unsigned
+          path: ${{ runner.temp }}/unsigned/app.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  # Checks out nothing and installs nothing: only Android SDK tools see the key.
+  sign:
+    name: "Sign APK"
+    needs: [build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      artifact-name: ${{ steps.sign.outputs.artifact-name }}
+    steps:
+      - name: Download unsigned APK
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ inputs.system-name }}-android-unsigned
+          path: unsigned
+
+      - name: Sign and verify
+        id: sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SYSTEM_NAME: ${{ inputs.system-name }}
+          APPLICATION_ID: ${{ needs.build.outputs.application-id }}
+          VERSION_CODE: ${{ needs.build.outputs.version-code }}
+          VERSION_NAME: ${{ needs.build.outputs.version-name }}
+        run: |
+          for NAME in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS; do
+            if [ -z "${!NAME}" ]; then
+              echo "::error::Missing the ANDROID_${NAME} secret. See docs/customer-secret-setup.md."
+              exit 1
+            fi
+          done
+
+          TOOLS="$(find "${ANDROID_HOME}/build-tools" -mindepth 1 -maxdepth 1 -type d | grep -E '/[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)"
+          KEYSTORE="${RUNNER_TEMP}/release.keystore"
+          trap 'rm -f "${KEYSTORE}"' EXIT
+          umask 077
+          printf '%s' "${KEYSTORE_BASE64}" | base64 --decode > "${KEYSTORE}"
+
+          # The build must have used the settings it was given. An app whose
+          # build.gradle ignores them would ship under the wrong ID or version.
+          BADGING="$("${TOOLS}/aapt2" dump badging unsigned/app.apk)"
+          EXPECTED="package: name='${APPLICATION_ID}' versionCode='${VERSION_CODE}' versionName='${VERSION_NAME}'"
+          if [[ "${BADGING}" != "${EXPECTED}"* ]]; then
+            echo "Expected ${EXPECTED}"
+            echo "Built    $(head -n 1 <<< "${BADGING}")"
+            echo "::error::The APK does not have the requested ID or version. android/app/build.gradle must read the alphaci* properties; see docs/workflows/mobile-android-release.md."
+            exit 1
+          fi
+          if grep -q '^application-debuggable' <<< "${BADGING}"; then
+            echo "::error::The APK is debuggable. Release builds must not be."
+            exit 1
+          fi
+
+          SLUG="$(tr '[:upper:]' '[:lower:]' <<< "${SYSTEM_NAME}" | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//')"
+          APK="${SLUG:-app}-${VERSION_NAME}-${VERSION_CODE}.apk"
+          mkdir -p signed
+          "${TOOLS}/zipalign" -P 16 -f 4 unsigned/app.apk aligned.apk
+          "${TOOLS}/apksigner" sign --ks "${KEYSTORE}" --ks-key-alias "${KEY_ALIAS}" \
+            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD \
+            --v4-signing-enabled false --out "signed/${APK}" aligned.apk
+          "${TOOLS}/zipalign" -c -P 16 4 "signed/${APK}"
+          CERTS="$("${TOOLS}/apksigner" verify --print-certs "signed/${APK}")"
+          if grep -q 'CN=Android Debug' <<< "${CERTS}"; then
+            echo "::error::The signing key is an Android debug key. Create a release key."
+            exit 1
+          fi
+          (cd signed && sha256sum "${APK}" > "${APK}.sha256")
+
+          echo "artifact-name=${SYSTEM_NAME}-android-apk" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Android APK ready"
+            echo "| | |"
+            echo "| --- | --- |"
+            echo "| App ID | ${APPLICATION_ID} |"
+            echo "| Version | ${VERSION_NAME} (${VERSION_CODE}) |"
+            echo "| File | ${APK} |"
+            echo "| SHA-256 | $(cut -d' ' -f1 "signed/${APK}.sha256") |"
+            echo ""
+            echo "Download **${SYSTEM_NAME}-android-apk** under Artifacts on this page."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload signed APK
+        uses: actions/upload-artifact@v6
+        with:
+          name: ${{ steps.sign.outputs.artifact-name }}
+          path: signed/
+          if-no-files-found: error
+          retention-days: 30

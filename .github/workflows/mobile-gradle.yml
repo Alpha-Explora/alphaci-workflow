@@ -42,17 +42,17 @@ on:
         required: false
         type: boolean
         default: false
-        description: "Build and optionally push Docker image"
+        description: "Not used"
       docker-image-name:
         required: false
         type: string
         default: ""
-        description: "Docker image name for GHCR (required when Docker build is enabled)"
+        description: "Not used"
       dockerfile-path:
         required: false
         type: string
         default: "Dockerfile"
-        description: "Path to Dockerfile relative to working-directory"
+        description: "Not used"
       upload-artifact:
         required: false
         type: boolean
@@ -379,22 +379,3 @@ jobs:
             ${{ inputs.working-directory }}/ci-artifacts/android/*.aab
           if-no-files-found: error
           retention-days: 14
-
-  docker-build:
-    name: "Docker Build"
-    needs: [gradle-build]
-    if: ${{ inputs.enable-docker-build && inputs.docker-image-name != '' }}
-
-    permissions:
-      contents: read
-      packages: write
-      security-events: write
-
-    uses: ./.github/workflows/docker-build.yml
-    with:
-      working-directory: ${{ inputs.working-directory }}
-      image-name: ${{ inputs.docker-image-name }}
-      dockerfile-path: ${{ inputs.dockerfile-path }}
-      push-image: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
-      scan-vulnerabilities: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
-      fail-on-vulnerabilities: false

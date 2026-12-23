@@ -65,6 +65,7 @@ Workflows marked **internal** are only called by other workflows in this reposit
 | [mobile-react-native.yml](mobile-react-native.md) | internal | React Native mobile pipeline. |
 | [mobile-tests.yml](mobile-tests.md) | internal | Mobile unit tests with coverage. |
 | [mobile-gradle.yml](mobile-gradle.md) | internal | Android Gradle build. |
+| [mobile-android-release.yml](mobile-android-release.md) | internal | Signed Android release APK. |
 | [mobile-ios-build.yml](mobile-ios-build.md) | internal | iOS simulator build. |
 | [mobile-maestro.yml](mobile-maestro.md) | internal | Maestro Android end-to-end tests. |
 | [mobile-maestro-ios.yml](mobile-maestro-ios.md) | internal | Maestro iOS end-to-end tests. |

@@ -4,9 +4,9 @@ name: "React Native Service Pipeline"
 
 on:
   push:
-    branches: [dev, uat, main]
+    branches: [dev, test, uat, main]
   pull_request:
-    branches: [dev, uat, main]
+    branches: [dev, test, uat, main]
   workflow_dispatch:
     inputs:
       service_path:
@@ -40,7 +40,7 @@ permissions:
 
 jobs:
   validate-access:
-    uses: Alpha-Explora/alphaci-workflow/.github/workflows/validate-subscription.yml@v1
+    uses: Alpha-Explora/alphaci-workflow/.github/workflows/validate-subscription.yml@internal-v1
     with:
       validation-api-url: ${{ vars.ALPHACI_VALIDATE_URL || 'https://api.alphaci.com.ph/api/v1/ci/validate' }}
     secrets:
@@ -67,7 +67,7 @@ jobs:
 
       - name: Discover Service Configuration
         id: discover
-        uses: Alpha-Explora/alphaci-workflow/.github/actions/discover-service@v1
+        uses: Alpha-Explora/alphaci-workflow/.github/actions/discover-service@internal-v1
         with:
           stack: react-native
           service-path: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.service_path || '' }}
@@ -77,7 +77,7 @@ jobs:
     name: "Run React Native Pipeline"
     needs: [validate-access, discover]
     if: ${{ needs.discover.outputs.should-run == 'true' }}
-    uses: Alpha-Explora/alphaci-workflow/.github/workflows/service-react-native.yml@v1
+    uses: Alpha-Explora/alphaci-workflow/.github/workflows/service-react-native.yml@internal-v1
     with:
       service-name: ${{ needs.discover.outputs.service-name }}
       service-path: ${{ needs.discover.outputs.service-path }}
@@ -85,4 +85,6 @@ jobs:
       coverage-threshold: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.coverage_threshold || 80 }}
       require-production-approval: ${{ vars.REQUIRE_PRODUCTION_APPROVAL == 'true' }}
       production-staging-url: ${{ vars.PRODUCTION_STAGING_URL || '' }}
+      enable-android-release: ${{ vars.ANDROID_RELEASE_ENABLED == 'true' }}
+      android-application-id: ${{ vars.ANDROID_APPLICATION_ID || '' }}
     secrets: inherit

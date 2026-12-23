@@ -83,11 +83,12 @@ android {
 
     namespace "com.templaterepomobilereactnative"
     defaultConfig {
-        applicationId "com.templaterepomobilereactnative"
+        // The AlphaCI release build sets the alphaci* properties. Local builds use the defaults.
+        applicationId project.findProperty("alphaciApplicationId") ?: "com.templaterepomobilereactnative"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode((project.findProperty("alphaciVersionCode") ?: "1").toString().toInteger())
+        versionName project.findProperty("alphaciVersionName") ?: "1.0"
     }
     signingConfigs {
         debug {
@@ -102,9 +103,8 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            // Local release builds use the debug key. AlphaCI builds unsigned and signs in a separate job.
+            signingConfig project.findProperty("alphaciUnsigned") == "true" ? null : signingConfigs.debug
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }

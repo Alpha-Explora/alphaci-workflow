@@ -43,10 +43,7 @@ None.
 
 ## Permissions
 
-Workflow: `contents: read`. The `android-build` job asks for `contents: read`,
-`packages: write` and `security-events: write` (for the optional Docker job in
-`mobile-gradle.yml`). The calling job must grant these, or GitHub rejects the
-run at startup.
+Workflow: `contents: read`.
 
 ## Jobs
 
@@ -67,10 +64,6 @@ run at startup.
 jobs:
   mobile:
     uses: Alpha-Explora/alphaci-workflow/.github/workflows/mobile-react-native.yml@v1
-    permissions:
-      contents: read
-      packages: write
-      security-events: write
     with:
       system-name: mobile
       enable-ios-build: false

@@ -98,6 +98,21 @@ on:
         type: string
         default: ""
         description: "Optional URL re-used by the production gate"
+      enable-android-release:
+        required: false
+        type: boolean
+        default: false
+        description: "Build a signed Android release after the checks pass"
+      android-application-id:
+        required: false
+        type: string
+        default: ""
+        description: "Production Android application ID (required for a release)"
+      android-release-format:
+        required: false
+        type: string
+        default: "apk"
+        description: "Android release format. Only apk is supported"
 
 permissions:
   contents: read
@@ -124,6 +139,23 @@ jobs:
       ios-runner: ${{ inputs.ios-runner }}
       ios-xcode-version: ${{ inputs.ios-xcode-version }}
       ios-xcode-fallbacks: ${{ inputs.ios-xcode-fallbacks }}
+    secrets: inherit
+
+  android-release:
+    name: "React Native Android Release"
+    if: >-
+      inputs.enable-android-release &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      contains(fromJSON('["dev", "test", "uat", "main"]'), github.ref_name)
+    needs: [mobile]
+    uses: ./.github/workflows/mobile-android-release.yml
+    with:
+      system-dir: ${{ inputs.service-path }}
+      system-name: ${{ inputs.service-name }}
+      application-id: ${{ inputs.android-application-id }}
+      release-format: ${{ inputs.android-release-format }}
+      node-version: ${{ inputs.node-version }}
+      java-version: ${{ inputs.java-version }}
     secrets: inherit
 
   production-gate:
