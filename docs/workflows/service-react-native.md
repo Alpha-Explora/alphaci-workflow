@@ -77,6 +77,7 @@ jobs:
   `PRODUCTION_STAGING_URL` from repository variables. It turns the Android
   release on when `ANDROID_RELEASE_ENABLED` is `true` and passes
   `ANDROID_APPLICATION_ID`.
-- On this branch the customer template pins `internal-v1`. On `main` it pins `v1`.
+- On this branch the customer template pins internal-v1, except the access check,
+  which stays on 1. On main everything pins 1.
 - The iOS jobs run on `macos-15` with Xcode 26.2 regardless of the `ios-*`
   inputs.

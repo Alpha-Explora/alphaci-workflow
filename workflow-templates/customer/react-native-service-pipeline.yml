@@ -40,7 +40,7 @@ permissions:
 
 jobs:
   validate-access:
-    uses: Alpha-Explora/alphaci-workflow/.github/workflows/validate-subscription.yml@internal-v1
+    uses: Alpha-Explora/alphaci-workflow/.github/workflows/validate-subscription.yml@v1
     with:
       validation-api-url: ${{ vars.ALPHACI_VALIDATE_URL || 'https://api.alphaci.com.ph/api/v1/ci/validate' }}
     secrets:
