@@ -16,12 +16,12 @@ on:
       application-id:
         required: true
         type: string
-        description: "Production application ID; dev, test and uat builds add a suffix"
+        description: "Production application ID; dev and uat builds add a suffix"
       api-url-dev:
         required: false
         type: string
         default: ""
-        description: "API address built into dev and test releases"
+        description: "API address built into dev releases"
       api-url-uat:
         required: false
         type: string
@@ -121,11 +121,11 @@ jobs:
           fi
 
           case "${GITHUB_REF_NAME}" in
-            dev|test) SUFFIX=".dev"; APP_ENV="development"; API_NAME="DEV"; API_URL="${API_URL_DEV}" ;;
+            dev) SUFFIX=".dev"; APP_ENV="development"; API_NAME="DEV"; API_URL="${API_URL_DEV}" ;;
             uat) SUFFIX=".uat"; APP_ENV="staging"; API_NAME="UAT"; API_URL="${API_URL_UAT}" ;;
             main) SUFFIX=""; APP_ENV="production"; API_NAME="MAIN"; API_URL="${API_URL_MAIN}" ;;
             *)
-              echo "::error::Android releases run on dev, test, uat or main. Current: ${GITHUB_REF_NAME}"
+              echo "::error::Android releases run on dev, uat or main. Current: ${GITHUB_REF_NAME}"
               exit 1
               ;;
           esac

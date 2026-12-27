@@ -15,7 +15,7 @@ signs the result with Android SDK tools only.
 | `system-dir` | string | no | `.` | Directory that holds the app. |
 | `system-name` | string | yes | | Display name, used in artifact and file names. |
 | `application-id` | string | yes | | Production application ID, such as `com.company.app`. |
-| `api-url-dev` | string | no | `""` | API address for `dev` and `test` releases. |
+| `api-url-dev` | string | no | `""` | API address for `dev` releases. |
 | `api-url-uat` | string | no | `""` | API address for `uat` releases. |
 | `api-url-main` | string | no | `""` | API address for `main` releases. |
 | `release-format` | string | no | `apk` | Only `apk` is supported. |
@@ -57,7 +57,7 @@ Workflow: `contents: read`.
 
 | Branch | Application ID | API address | `RN_PUBLIC_APP_ENV` |
 | --- | --- | --- | --- |
-| `dev`, `test` | `<application-id>.dev` | `api-url-dev` | `development` |
+| `dev` | `<application-id>.dev` | `api-url-dev` | `development` |
 | `uat` | `<application-id>.uat` | `api-url-uat` | `staging` |
 | `main` | `<application-id>` | `api-url-main` | `production` |
 

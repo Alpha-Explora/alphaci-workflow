@@ -239,7 +239,7 @@ jobs:
       working-directory: ${{ inputs.system-dir }}
       system-name: ${{ inputs.system-name }}
       node-version: ${{ inputs.node-version }}
-      fail-on-high: ${{ github.ref_name != 'test' && github.base_ref != 'test' }}
+      fail-on-high: true
 
   android-build:
     name: "Android App Build (.apk)"

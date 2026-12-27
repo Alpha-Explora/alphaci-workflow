@@ -84,8 +84,8 @@ These two flags default to `true` in the central workflow, so you do not need to
 
 Pipeline triggers run on:
 
-- Push to `test`, `uat`, `main`
-- Pull requests targeting `test`, `uat`, `main`
+- Push to `dev`, `uat`, `main`
+- Pull requests targeting `dev`, `uat`, `main`
 
 ## 3) Where To Put Your Code
 
@@ -177,7 +177,7 @@ The React Native lane uses this order:
 
 - Uses `npm audit --audit-level=high`
 - `test` branch is relaxed for HIGH findings
-- `uat` and `main` enforce HIGH/CRITICAL failure gates
+- Every branch enforces HIGH/CRITICAL failure gates
 
 ### Maestro E2E
 

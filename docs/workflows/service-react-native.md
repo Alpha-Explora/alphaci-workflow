@@ -35,7 +35,7 @@ optional production approval gate.
 | `production-staging-url` | string | no | `""` | URL shown by the production gate. |
 | `enable-android-release` | boolean | no | `false` | Build a signed Android release after the checks pass. |
 | `android-application-id` | string | no | `""` | Production application ID. Required for a release. |
-| `mobile-api-url-dev` | string | no | `""` | API address for `dev` and `test` releases. |
+| `mobile-api-url-dev` | string | no | `""` | API address for `dev` releases. |
 | `mobile-api-url-uat` | string | no | `""` | API address for `uat` releases. |
 | `mobile-api-url-main` | string | no | `""` | API address for `main` releases. |
 | `android-release-format` | string | no | `apk` | Only `apk` is supported. |
@@ -59,7 +59,7 @@ Workflow: `contents: read`.
 | Job | Runs when | What it does |
 | --- | --- | --- |
 | `mobile` | always | Calls `mobile-react-native.yml`. |
-| `android-release` | `enable-android-release` is true, `mobile` succeeded, and the run is a push or manual run on `dev`, `test`, `uat` or `main` | Calls `mobile-android-release.yml`. |
+| `android-release` | `enable-android-release` is true, `mobile` succeeded, and the run is a push or manual run on `dev`, `uat` or `main` | Calls `mobile-android-release.yml`. |
 | `production-gate` | `require-production-approval` is true and `mobile` succeeded | Calls `production-gate.yml` with `app-type: mobile`. |
 
 ## Example

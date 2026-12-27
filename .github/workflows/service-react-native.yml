@@ -112,7 +112,7 @@ on:
         required: false
         type: string
         default: ""
-        description: "API address built into dev and test releases"
+        description: "API address built into dev releases"
       mobile-api-url-uat:
         required: false
         type: string
@@ -161,7 +161,7 @@ jobs:
     if: >-
       inputs.enable-android-release &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
-      contains(fromJSON('["dev", "test", "uat", "main"]'), github.ref_name)
+      contains(fromJSON('["dev", "uat", "main"]'), github.ref_name)
     needs: [mobile]
     uses: ./.github/workflows/mobile-android-release.yml
     with:

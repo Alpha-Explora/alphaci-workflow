@@ -64,7 +64,7 @@ Babel writes these values into the app when it is built, so changing one needs a
 This repo includes `.github/workflows/mobile-pipeline-caller.yml`, which forwards to the central reusable workflow with:
 
 - `mobile_stack=react-native`
-- default branches `test`,`uat`,`main` for push and pull_request
+- default branches `dev`,`uat`,`main` for push and pull_request
 - Maestro enabled by default
 - K6 disabled by default
 

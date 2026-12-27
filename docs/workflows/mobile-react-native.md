@@ -52,7 +52,7 @@ Workflow: `contents: read`.
 | `rn-typescript-standard` | always | Fails unless `package.json` and `tsconfig.json` exist, `react-native` and `typescript` are dependencies, `compilerOptions.strict` is true, and app source is `.ts`/`.tsx` with no `.js`/`.jsx` files. |
 | `mobile-unit-tests` | always | Calls `mobile-tests.yml` with `npx jest --coverage --verbose --ci --forceExit --runInBand`. |
 | `mobile-lint` | `enable-lint` | Calls `lint-check.yml`. |
-| `mobile-security` | `enable-security-scan` | Calls `security-scan.yml`. `fail-on-high` is false only when the branch or pull request base is `test`. |
+| `mobile-security` | `enable-security-scan` | Calls `security-scan.yml`. High and critical findings fail the run on every branch. |
 | `android-build` | `enable-android-build` and no earlier job failed | Calls `mobile-gradle.yml` with `project-type: react-native` and uploads `<system-name>-android-build`. |
 | `ios-build` | `enable-ios-build` and no earlier job failed | Calls `mobile-ios-build.yml` and uploads `<system-name>-ios-simulator-build`. |
 | `mobile-maestro` | `enable-maestro`, `android-build` succeeded, nothing else failed | Calls `mobile-maestro.yml` with `skip-build: true` and the Android artifact. |
