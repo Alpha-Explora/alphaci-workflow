@@ -43,6 +43,16 @@ on:
         type: boolean
         default: true
         description: "Run security scanning"
+      enable-secret-scan:
+        required: false
+        type: boolean
+        default: true
+        description: "Fail when a password or key is found in the code"
+      android-runner:
+        required: false
+        type: string
+        default: "ubuntu-latest"
+        description: "Runner label for the Android builds. Your own machine works for private repositories only"
       enable-governance:
         required: false
         type: boolean
@@ -212,6 +222,32 @@ jobs:
           }
           NODE
 
+      - name: Setup Node.js ${{ inputs.node-version }}
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ inputs.node-version }}
+
+      - name: Type check
+        run: |
+          if [ -f yarn.lock ]; then
+            corepack enable
+            yarn install --frozen-lockfile --ignore-scripts
+          elif [ -f pnpm-lock.yaml ]; then
+            corepack enable
+            pnpm install --frozen-lockfile --ignore-scripts
+          elif [ -f package-lock.json ] || [ -f npm-shrinkwrap.json ]; then
+            npm ci --ignore-scripts --no-audit --no-fund
+          else
+            echo "::warning::No package-lock.json, so this run is not reproducible. Commit a lockfile."
+            npm install --no-audit --no-fund --ignore-scripts --before="$(node -p 'new Date(Date.now() - 864e5).toISOString()')"
+          fi
+
+          if jq -e '.scripts.typecheck' package.json >/dev/null; then
+            npm run typecheck
+          else
+            npx tsc --noEmit
+          fi
+
   mobile-unit-tests:
     name: "Mobile â€” Jest Unit Tests"
     uses: ./.github/workflows/mobile-tests.yml
@@ -241,9 +277,17 @@ jobs:
       node-version: ${{ inputs.node-version }}
       fail-on-high: true
 
+  mobile-secrets:
+    name: "Mobile Secret Scan"
+    if: ${{ inputs.enable-secret-scan }}
+    uses: ./.github/workflows/gitleaks-scan.yml
+    with:
+      working-directory: ${{ inputs.system-dir }}
+      system-name: ${{ inputs.system-name }}
+
   android-build:
     name: "Android App Build (.apk)"
-    needs: [rn-typescript-standard, mobile-unit-tests, mobile-lint, mobile-security]
+    needs: [rn-typescript-standard, mobile-unit-tests, mobile-lint, mobile-security, mobile-secrets]
     if: |
       always() &&
       inputs.enable-android-build &&
@@ -256,12 +300,13 @@ jobs:
       java-version: ${{ inputs.java-version }}
       project-type: "react-native"
       gradle-task: "assembleDebug"
+      android-runner: ${{ inputs.android-runner }}
       android-build-command: ${{ inputs.android-build-command }}
       upload-artifact: true
 
   ios-build:
     name: "iOS Simulator App Build (.app)"
-    needs: [rn-typescript-standard, mobile-unit-tests, mobile-lint, mobile-security]
+    needs: [rn-typescript-standard, mobile-unit-tests, mobile-lint, mobile-security, mobile-secrets]
     if: |
       always() &&
       inputs.enable-ios-build &&

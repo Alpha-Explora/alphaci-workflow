@@ -90,4 +90,24 @@ jobs:
       mobile-api-url-dev: ${{ vars.MOBILE_API_URL_DEV || '' }}
       mobile-api-url-uat: ${{ vars.MOBILE_API_URL_UAT || '' }}
       mobile-api-url-main: ${{ vars.MOBILE_API_URL_MAIN || '' }}
+      android-artifact-retention-days: 1
+      android-runner: ${{ vars.ANDROID_RUNNER || 'ubuntu-latest' }}
+      # iOS builds use macOS machines, which use up GitHub minutes much faster.
+      enable-ios-build: ${{ vars.IOS_BUILD_ENABLED == 'true' }}
+      enable-maestro-ios: ${{ vars.IOS_BUILD_ENABLED == 'true' }}
     secrets: inherit
+
+  save-apk:
+    name: "Save APK"
+    needs: [discover, pipeline]
+    if: ${{ needs.pipeline.outputs.android-artifact-name != '' }}
+    permissions:
+      contents: write
+    uses: Alpha-Explora/alphaci-workflow/.github/workflows/mobile-release-publish.yml@internal-v1
+    with:
+      system-name: ${{ needs.discover.outputs.service-name }}
+      artifact-name: ${{ needs.pipeline.outputs.android-artifact-name }}
+      application-id: ${{ needs.pipeline.outputs.android-application-id }}
+      version-name: ${{ needs.pipeline.outputs.android-version-name }}
+      version-code: ${{ needs.pipeline.outputs.android-version-code }}
+      api-url: ${{ needs.pipeline.outputs.android-api-url }}

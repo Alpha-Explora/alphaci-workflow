@@ -58,6 +58,11 @@ on:
         type: boolean
         default: true
         description: "Upload Android build outputs"
+      android-runner:
+        required: false
+        type: string
+        default: "ubuntu-latest"
+        description: "Runner label for the Android builds. Your own machine works for private repositories only"
 
 permissions:
   contents: read
@@ -65,14 +70,35 @@ permissions:
 jobs:
   gradle-build:
     name: "Gradle Android Build"
-    runs-on: ubuntu-latest
+    # Your own machine is used for private repositories only. In a public one,
+    # anyone could open a pull request whose code runs on it.
+    runs-on: ${{ github.event.repository.private && inputs.android-runner || 'ubuntu-latest' }}
     timeout-minutes: 30
     defaults:
       run:
         working-directory: ./${{ inputs.working-directory }}
     steps:
+      - name: Check the build machine
+        if: ${{ runner.environment == 'self-hosted' }}
+        working-directory: .
+        run: |
+          MISSING=""
+          for TOOL in git curl unzip jq python3 perl; do
+            command -v "${TOOL}" >/dev/null || MISSING="${MISSING} ${TOOL}"
+          done
+          if [ -n "${MISSING}" ]; then
+            echo "::error::The build machine is missing:${MISSING}. See docs/android-build-machine.md."
+            exit 1
+          fi
+          if [ ! -d "${ANDROID_HOME:-}/platform-tools" ]; then
+            echo "::error::ANDROID_HOME does not point to an Android SDK on the build machine. See docs/android-build-machine.md."
+            exit 1
+          fi
+
       - name: Checkout Code
         uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Detect project toolchain
         id: detect

@@ -32,6 +32,8 @@ on an Android emulator and an iOS simulator against those builds.
 | `ios-runner` | string | no | `macos-15` | Not used. `mobile-ios-build.yml` always runs on `macos-15`. |
 | `ios-xcode-version` | string | no | `16.4` | Not used. `mobile-ios-build.yml` always selects Xcode 26.2. |
 | `ios-xcode-fallbacks` | string | no | `16.3,16.2,26.2` | Not used. |
+| `enable-secret-scan` | boolean | no | `true` | Run `gitleaks-scan.yml`. |
+| `android-runner` | string | no | `ubuntu-latest` | Runner label for the Android builds. Ignored in public repositories. See [Android build machine](../android-build-machine.md). |
 
 ## Secrets
 
@@ -49,10 +51,11 @@ Workflow: `contents: read`.
 
 | Job | Runs when | What it does |
 | --- | --- | --- |
-| `rn-typescript-standard` | always | Fails unless `package.json` and `tsconfig.json` exist, `react-native` and `typescript` are dependencies, `compilerOptions.strict` is true, and app source is `.ts`/`.tsx` with no `.js`/`.jsx` files. |
+| `rn-typescript-standard` | always | Fails unless `package.json` and `tsconfig.json` exist, `react-native` and `typescript` are dependencies, `compilerOptions.strict` is true, and app source is `.ts`/`.tsx` with no `.js`/`.jsx` files. Then runs the `typecheck` script, or `tsc --noEmit`. |
 | `mobile-unit-tests` | always | Calls `mobile-tests.yml` with `npx jest --coverage --verbose --ci --forceExit --runInBand`. |
 | `mobile-lint` | `enable-lint` | Calls `lint-check.yml`. |
 | `mobile-security` | `enable-security-scan` | Calls `security-scan.yml`. High and critical findings fail the run on every branch. |
+| `mobile-secrets` | `enable-secret-scan` | Calls `gitleaks-scan.yml` on the current files. |
 | `android-build` | `enable-android-build` and no earlier job failed | Calls `mobile-gradle.yml` with `project-type: react-native` and uploads `<system-name>-android-build`. |
 | `ios-build` | `enable-ios-build` and no earlier job failed | Calls `mobile-ios-build.yml` and uploads `<system-name>-ios-simulator-build`. |
 | `mobile-maestro` | `enable-maestro`, `android-build` succeeded, nothing else failed | Calls `mobile-maestro.yml` with `skip-build: true` and the Android artifact. |

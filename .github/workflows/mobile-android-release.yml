@@ -8,7 +8,7 @@ on:
         required: false
         type: string
         default: "."
-        description: "React Native project directory"
+        description: "React Native or Expo project directory"
       system-name:
         required: true
         type: string
@@ -52,6 +52,16 @@ on:
         type: string
         default: "17"
         description: "JDK version"
+      android-runner:
+        required: false
+        type: string
+        default: "ubuntu-latest"
+        description: "Runner label for the Android builds. Your own machine works for private repositories only"
+      artifact-retention-days:
+        required: false
+        type: number
+        default: 30
+        description: "Days GitHub keeps the signed APK artifact"
     secrets:
       ANDROID_KEYSTORE_BASE64:
         required: false
@@ -89,7 +99,9 @@ jobs:
   # Runs the app's own code and dependencies, so it never receives a signing secret.
   build:
     name: "Build unsigned APK"
-    runs-on: ubuntu-latest
+    # Your own machine is used for private repositories only. In a public one,
+    # anyone could open a pull request whose code runs on it.
+    runs-on: ${{ github.event.repository.private && inputs.android-runner || 'ubuntu-latest' }}
     timeout-minutes: 45
     outputs:
       application-id: ${{ steps.release.outputs.application-id }}
@@ -100,6 +112,23 @@ jobs:
       run:
         working-directory: ./${{ inputs.system-dir }}
     steps:
+      - name: Check the build machine
+        if: ${{ runner.environment == 'self-hosted' }}
+        working-directory: .
+        run: |
+          MISSING=""
+          for TOOL in git curl unzip jq python3 perl; do
+            command -v "${TOOL}" >/dev/null || MISSING="${MISSING} ${TOOL}"
+          done
+          if [ -n "${MISSING}" ]; then
+            echo "::error::The build machine is missing:${MISSING}. See docs/android-build-machine.md."
+            exit 1
+          fi
+          if [ ! -d "${ANDROID_HOME:-}/platform-tools" ]; then
+            echo "::error::ANDROID_HOME does not point to an Android SDK on the build machine. See docs/android-build-machine.md."
+            exit 1
+          fi
+
       - name: Checkout Code
         uses: actions/checkout@v6
         with:
@@ -171,8 +200,18 @@ jobs:
             echo "version-code=${VERSION_CODE}"
             echo "version-name=${VERSION_NAME}"
             echo "api-url=${API_URL}"
-            echo "app-env=${APP_ENV}"
           } >> "$GITHUB_OUTPUT"
+
+          # Read by app.config in Expo apps and by Babel when it bundles the app.
+          {
+            echo "ALPHACI_APPLICATION_ID=${APPLICATION_ID}"
+            echo "ALPHACI_VERSION_CODE=${VERSION_CODE}"
+            echo "ALPHACI_VERSION_NAME=${VERSION_NAME}"
+            for PREFIX in RN_PUBLIC EXPO_PUBLIC; do
+              echo "${PREFIX}_API_BASE_URL=${API_URL}"
+              echo "${PREFIX}_APP_ENV=${APP_ENV}"
+            done
+          } >> "$GITHUB_ENV"
 
       - name: Setup Node.js ${{ inputs.node-version }}
         uses: actions/setup-node@v6
@@ -200,13 +239,23 @@ jobs:
       - name: Setup Gradle Cache
         uses: gradle/actions/setup-gradle@v5
 
+      - name: Generate the Android project (Expo)
+        run: |
+          if [ -d android ]; then
+            echo "Using the android/ project in the repository."
+            exit 0
+          fi
+          if ! jq -e '.dependencies.expo // .devDependencies.expo' package.json >/dev/null; then
+            echo "::error::There is no android/ directory, and this is not an Expo app that can generate one."
+            exit 1
+          fi
+          CI=1 npx expo prebuild --platform android --no-install
+
       - name: Build release APK
         env:
           APPLICATION_ID: ${{ steps.release.outputs.application-id }}
           VERSION_CODE: ${{ steps.release.outputs.version-code }}
           VERSION_NAME: ${{ steps.release.outputs.version-name }}
-          RN_PUBLIC_API_BASE_URL: ${{ steps.release.outputs.api-url }}
-          RN_PUBLIC_APP_ENV: ${{ steps.release.outputs.app-env }}
         run: |
           cd android
           chmod +x gradlew
@@ -282,7 +331,7 @@ jobs:
           if [[ "${BADGING}" != "${EXPECTED}"* ]]; then
             echo "Expected ${EXPECTED}"
             echo "Built    $(head -n 1 <<< "${BADGING}")"
-            echo "::error::The APK does not have the requested ID or version. android/app/build.gradle must read the alphaci* properties; see docs/workflows/mobile-android-release.md."
+            echo "::error::The APK does not have the requested ID or version. React Native: android/app/build.gradle must read the alphaci* properties. Expo: app.config must read the ALPHACI_* variables. See docs/workflows/mobile-android-release.md."
             exit 1
           fi
           if grep -q '^application-debuggable' <<< "${BADGING}"; then
@@ -293,7 +342,7 @@ jobs:
           # An app that ignores RN_PUBLIC_API_BASE_URL would ship with another address.
           FOUND="$(unzip -p unsigned/app.apk assets/index.android.bundle | grep -acF -- "${API_URL}" || true)"
           if [ "${FOUND:-0}" -eq 0 ]; then
-            echo "::error::The APK does not contain the API address ${API_URL}. The app must read RN_PUBLIC_API_BASE_URL at build time; see docs/workflows/mobile-android-release.md."
+            echo "::error::The APK does not contain the API address ${API_URL}. The app must read EXPO_PUBLIC_API_BASE_URL (Expo) or RN_PUBLIC_API_BASE_URL (React Native) at build time. See docs/workflows/mobile-android-release.md."
             exit 1
           fi
 
@@ -306,6 +355,11 @@ jobs:
             --v4-signing-enabled false --out "signed/${APK}" aligned.apk
           "${TOOLS}/zipalign" -c -P 16 4 "signed/${APK}"
           CERTS="$("${TOOLS}/apksigner" verify --print-certs "signed/${APK}")"
+          # Expo signs its own output with the debug key, which apksigner replaces.
+          if [ "$(grep -c 'certificate DN' <<< "${CERTS}")" -ne 1 ]; then
+            echo "::error::The APK must have exactly one signer."
+            exit 1
+          fi
           if grep -q 'CN=Android Debug' <<< "${CERTS}"; then
             echo "::error::The signing key is an Android debug key. Create a release key."
             exit 1
@@ -332,4 +386,4 @@ jobs:
           name: ${{ steps.sign.outputs.artifact-name }}
           path: signed/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: ${{ inputs.artifact-retention-days }}

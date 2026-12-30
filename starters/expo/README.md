@@ -9,7 +9,7 @@ Start here:
 
 ## Stack
 
-- Expo SDK 55
+- Expo SDK 58
 - React Native 0.83
 - TypeScript (strict mode)
 - React Navigation (native stack)
@@ -122,3 +122,7 @@ CI build policy:
 
 
 this is for testing again
+
+## AlphaCI release
+
+The signed APK is built without an Expo account. `app.config.ts` takes the app ID and version from `ALPHACI_APPLICATION_ID`, `ALPHACI_VERSION_CODE` and `ALPHACI_VERSION_NAME`. `EXPO_PUBLIC_` values are readable in the finished app, so never put a secret in them.

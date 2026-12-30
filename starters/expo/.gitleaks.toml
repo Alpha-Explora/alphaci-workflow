@@ -1,0 +1,10 @@
+# Firebase app settings ship inside the app, so the keys in them are not secret.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Firebase client settings"
+paths = [
+  '''google-services[^/]*\.json$''',
+  '''GoogleService-Info[^/]*\.plist$''',
+]

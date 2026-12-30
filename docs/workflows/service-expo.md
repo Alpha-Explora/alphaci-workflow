@@ -2,13 +2,13 @@
 
 Runs the CI pipeline for one Expo app. It runs the Expo mobile pipeline
 (standard check, unit tests, lint, security scan, Android and iOS simulator
-builds, Maestro E2E), then an optional EAS build command, then an optional
+builds, Maestro E2E), then an optional signed Android release, an optional EAS build command, then an optional
 production approval gate.
 
 - Source: `.github/workflows/service-expo.yml`
 - Trigger: `workflow_call`
 - Used by: the customer template `workflow-templates/customer/expo-service-pipeline.yml`. AlphaCI renders that template for the existing-repository setup pull request and for the catalog generate API. New projects use the staged generator, which does not call this workflow.
-- Calls: [mobile-workflow.yml](mobile-workflow.md), [production-gate.yml](production-gate.md)
+- Calls: [mobile-workflow.yml](mobile-workflow.md), [mobile-android-release.yml](mobile-android-release.md), [production-gate.yml](production-gate.md)
 
 ## Inputs
 
@@ -35,6 +35,15 @@ production approval gate.
 | `eas-build-command` | string | no | `""` | EAS build command. Empty skips the `eas-build` job. |
 | `require-production-approval` | boolean | no | `false` | Run the production gate. |
 | `production-staging-url` | string | no | `""` | URL shown by the production gate. |
+| `enable-android-release` | boolean | no | `false` | Build a signed Android release after the checks pass. |
+| `android-application-id` | string | no | `""` | Production application ID. Required for a release. |
+| `mobile-api-url-dev` | string | no | `""` | API address for `dev` releases. |
+| `mobile-api-url-uat` | string | no | `""` | API address for `uat` releases. |
+| `mobile-api-url-main` | string | no | `""` | API address for `main` releases. |
+| `android-release-format` | string | no | `apk` | Only `apk` is supported. |
+| `enable-secret-scan` | boolean | no | `true` | Run `gitleaks-scan.yml`. |
+| `android-runner` | string | no | `ubuntu-latest` | Runner label for the Android builds. Ignored in public repositories. See [Android build machine](../android-build-machine.md). |
+| `android-artifact-retention-days` | number | no | `30` | Days GitHub keeps the signed APK artifact. |
 
 ## Secrets
 
@@ -44,7 +53,15 @@ needs a token (for example `EXPO_TOKEN`) gets no secret from this workflow;
 
 ## Outputs
 
-None.
+Empty when no release was built.
+
+| Output | Description |
+| --- | --- |
+| `android-artifact-name` | Artifact that holds the signed APK. |
+| `android-application-id` | Application ID that was built. |
+| `android-version-code` | Android version code. |
+| `android-version-name` | Android version name. |
+| `android-api-url` | API address built into the app. |
 
 ## Permissions
 
@@ -55,6 +72,7 @@ Workflow: `contents: read`. No job asks for more.
 | Job | Runs when | What it does |
 | --- | --- | --- |
 | `mobile` | always | Calls `mobile-workflow.yml`. |
+| `android-release` | `enable-android-release` is true, `mobile` succeeded, and the run is a push or manual run on `dev`, `uat` or `main` | Calls `mobile-android-release.yml`. No Expo account is needed. |
 | `eas-build` | `eas-build-command` is set | Needs `mobile`. Installs dependencies (lockfile-aware) on Ubuntu and runs `eas-build-command`. |
 | `production-gate` | `require-production-approval` is true, `mobile` succeeded and `eas-build` succeeded or was skipped | Calls `production-gate.yml` with `app-type: mobile`. |
 
@@ -74,6 +92,10 @@ jobs:
 
 ## Notes
 
+- On this branch the customer template pins `internal-v1`, except the access check,
+  which stays on `v1`. On `main` everything pins `v1`.
+- The signed release uses the `ANDROID_*` and `MOBILE_API_URL_*` settings in
+  [Customer secret setup](../customer-secret-setup.md).
 - The customer template reads `EAS_BUILD_COMMAND`, `REQUIRE_PRODUCTION_APPROVAL`
   and `PRODUCTION_STAGING_URL` from repository variables.
 - The iOS jobs run on `macos-15` with Xcode 26.2 regardless of the `ios-*`

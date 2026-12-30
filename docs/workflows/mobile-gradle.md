@@ -22,6 +22,7 @@ project, and uploads the APK and AAB.
 | `docker-image-name` | string | no | `""` | Not used. |
 | `dockerfile-path` | string | no | `Dockerfile` | Not used. |
 | `upload-artifact` | boolean | no | `true` | Upload the APK and AAB as `<system-name>-android-build`. |
+| `android-runner` | string | no | `ubuntu-latest` | Runner label for the Android builds. Ignored in public repositories. See [Android build machine](../android-build-machine.md). |
 
 ## Secrets
 

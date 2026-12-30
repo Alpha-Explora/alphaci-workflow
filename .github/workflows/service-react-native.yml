@@ -128,6 +128,37 @@ on:
         type: string
         default: "apk"
         description: "Android release format. Only apk is supported"
+      enable-secret-scan:
+        required: false
+        type: boolean
+        default: true
+        description: "Fail when a password or key is found in the code"
+      android-runner:
+        required: false
+        type: string
+        default: "ubuntu-latest"
+        description: "Runner label for the Android builds. Your own machine works for private repositories only"
+      android-artifact-retention-days:
+        required: false
+        type: number
+        default: 30
+        description: "Days GitHub keeps the signed APK artifact"
+    outputs:
+      android-artifact-name:
+        description: "Artifact that holds the signed APK. Empty when no release was built"
+        value: ${{ jobs.android-release.outputs.artifact-name }}
+      android-application-id:
+        description: "Application ID that was built"
+        value: ${{ jobs.android-release.outputs.application-id }}
+      android-version-code:
+        description: "Android version code that was built"
+        value: ${{ jobs.android-release.outputs.version-code }}
+      android-version-name:
+        description: "Android version name that was built"
+        value: ${{ jobs.android-release.outputs.version-name }}
+      android-api-url:
+        description: "API address built into the app"
+        value: ${{ jobs.android-release.outputs.api-url }}
 
 permissions:
   contents: read
@@ -144,6 +175,8 @@ jobs:
       coverage-threshold: ${{ inputs.coverage-threshold }}
       enable-lint: ${{ inputs.enable-lint }}
       enable-security-scan: ${{ inputs.enable-security-scan }}
+      enable-secret-scan: ${{ inputs.enable-secret-scan }}
+      android-runner: ${{ inputs.android-runner }}
       enable-android-build: ${{ inputs.enable-android-build }}
       enable-ios-build: ${{ inputs.enable-ios-build }}
       enable-maestro: ${{ inputs.enable-maestro }}
@@ -172,6 +205,8 @@ jobs:
       api-url-dev: ${{ inputs.mobile-api-url-dev }}
       api-url-uat: ${{ inputs.mobile-api-url-uat }}
       api-url-main: ${{ inputs.mobile-api-url-main }}
+      android-runner: ${{ inputs.android-runner }}
+      artifact-retention-days: ${{ inputs.android-artifact-retention-days }}
       node-version: ${{ inputs.node-version }}
       java-version: ${{ inputs.java-version }}
     secrets: inherit

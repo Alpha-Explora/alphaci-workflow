@@ -67,7 +67,7 @@ jobs:
 
       - name: Discover Service Configuration
         id: discover
-        uses: Alpha-Explora/alphaci-workflow/.github/actions/discover-service@v1
+        uses: Alpha-Explora/alphaci-workflow/.github/actions/discover-service@internal-v1
         with:
           stack: expo
           service-path: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.service_path || '' }}
@@ -77,7 +77,7 @@ jobs:
     name: "Run Expo Pipeline"
     needs: [validate-access, discover]
     if: ${{ needs.discover.outputs.should-run == 'true' }}
-    uses: Alpha-Explora/alphaci-workflow/.github/workflows/service-expo.yml@v1
+    uses: Alpha-Explora/alphaci-workflow/.github/workflows/service-expo.yml@internal-v1
     with:
       service-name: ${{ needs.discover.outputs.service-name }}
       service-path: ${{ needs.discover.outputs.service-path }}
@@ -86,4 +86,29 @@ jobs:
       eas-build-command: ${{ vars.EAS_BUILD_COMMAND || '' }}
       require-production-approval: ${{ vars.REQUIRE_PRODUCTION_APPROVAL == 'true' }}
       production-staging-url: ${{ vars.PRODUCTION_STAGING_URL || '' }}
+      enable-android-release: ${{ vars.ANDROID_RELEASE_ENABLED == 'true' }}
+      android-application-id: ${{ vars.ANDROID_APPLICATION_ID || '' }}
+      mobile-api-url-dev: ${{ vars.MOBILE_API_URL_DEV || '' }}
+      mobile-api-url-uat: ${{ vars.MOBILE_API_URL_UAT || '' }}
+      mobile-api-url-main: ${{ vars.MOBILE_API_URL_MAIN || '' }}
+      android-artifact-retention-days: 1
+      android-runner: ${{ vars.ANDROID_RUNNER || 'ubuntu-latest' }}
+      # iOS builds use macOS machines, which use up GitHub minutes much faster.
+      enable-ios-build: ${{ vars.IOS_BUILD_ENABLED == 'true' }}
+      enable-maestro-ios: ${{ vars.IOS_BUILD_ENABLED == 'true' }}
     secrets: inherit
+
+  save-apk:
+    name: "Save APK"
+    needs: [discover, pipeline]
+    if: ${{ needs.pipeline.outputs.android-artifact-name != '' }}
+    permissions:
+      contents: write
+    uses: Alpha-Explora/alphaci-workflow/.github/workflows/mobile-release-publish.yml@internal-v1
+    with:
+      system-name: ${{ needs.discover.outputs.service-name }}
+      artifact-name: ${{ needs.pipeline.outputs.android-artifact-name }}
+      application-id: ${{ needs.pipeline.outputs.android-application-id }}
+      version-name: ${{ needs.pipeline.outputs.android-version-name }}
+      version-code: ${{ needs.pipeline.outputs.android-version-code }}
+      api-url: ${{ needs.pipeline.outputs.android-api-url }}

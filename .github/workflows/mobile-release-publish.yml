@@ -1,0 +1,104 @@
+# Contract: docs/workflows/mobile-release-publish.md
+name: "Reusable: Mobile Release Publish"
+
+on:
+  workflow_call:
+    inputs:
+      system-name:
+        required: true
+        type: string
+        description: "System name for the release title and tag"
+      artifact-name:
+        required: true
+        type: string
+        description: "Artifact that holds the signed APK"
+      application-id:
+        required: true
+        type: string
+        description: "Application ID of the APK"
+      version-name:
+        required: true
+        type: string
+        description: "Version shown to users"
+      version-code:
+        required: true
+        type: string
+        description: "Android version code"
+      api-url:
+        required: false
+        type: string
+        default: ""
+        description: "API address in the app, shown in the release notes"
+    outputs:
+      release-url:
+        description: "GitHub Release page"
+        value: ${{ jobs.publish.outputs.release-url }}
+
+permissions:
+  contents: read
+
+jobs:
+  # The only job that can write to the repository. It checks out nothing and
+  # runs no app code.
+  publish:
+    name: "Save APK in GitHub Releases"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      release-url: ${{ steps.release.outputs.url }}
+    steps:
+      - name: Download signed APK
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ inputs.artifact-name }}
+          path: apk
+
+      - name: Create the release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SYSTEM_NAME: ${{ inputs.system-name }}
+          APPLICATION_ID: ${{ inputs.application-id }}
+          VERSION_NAME: ${{ inputs.version-name }}
+          VERSION_CODE: ${{ inputs.version-code }}
+          API_URL: ${{ inputs.api-url }}
+        run: |
+          case "${GITHUB_REF_NAME}" in
+            dev) LABEL="Development"; KIND=(--prerelease) ;;
+            uat) LABEL="UAT"; KIND=(--prerelease) ;;
+            main) LABEL="Production"; KIND=(--latest) ;;
+            *)
+              echo "::error::Releases are saved from dev, uat or main. Current: ${GITHUB_REF_NAME}"
+              exit 1
+              ;;
+          esac
+
+          (cd apk && sha256sum -c ./*.sha256)
+          SLUG="$(tr '[:upper:]' '[:lower:]' <<< "${SYSTEM_NAME}" | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//')"
+          TAG="${SLUG:-app}-${GITHUB_REF_NAME}-v${VERSION_NAME}-${VERSION_CODE}"
+
+          {
+            echo "| | |"
+            echo "| --- | --- |"
+            echo "| App ID | ${APPLICATION_ID} |"
+            echo "| Version | ${VERSION_NAME} (${VERSION_CODE}) |"
+            echo "| Branch | ${GITHUB_REF_NAME} |"
+            echo "| API address | ${API_URL:-not recorded} |"
+            echo "| Commit | ${GITHUB_SHA} |"
+            echo "| Run | ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} |"
+          } > notes.md
+
+          # A rerun of this job alone finds the release it already made.
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" apk/* --clobber
+          else
+            gh release create "${TAG}" apk/* --target "${GITHUB_SHA}" "${KIND[@]}" \
+              --title "${SYSTEM_NAME} ${LABEL} ${VERSION_NAME} (${VERSION_CODE})" --notes-file notes.md
+          fi
+
+          URL="$(gh release view "${TAG}" --json url --jq .url)"
+          echo "url=${URL}" >> "$GITHUB_OUTPUT"
+          echo "### [Download the ${LABEL} APK](${URL})" >> "$GITHUB_STEP_SUMMARY"

@@ -39,6 +39,9 @@ optional production approval gate.
 | `mobile-api-url-uat` | string | no | `""` | API address for `uat` releases. |
 | `mobile-api-url-main` | string | no | `""` | API address for `main` releases. |
 | `android-release-format` | string | no | `apk` | Only `apk` is supported. |
+| `enable-secret-scan` | boolean | no | `true` | Run `gitleaks-scan.yml`. |
+| `android-runner` | string | no | `ubuntu-latest` | Runner label for the Android builds. Ignored in public repositories. See [Android build machine](../android-build-machine.md). |
+| `android-artifact-retention-days` | number | no | `30` | Days GitHub keeps the signed APK artifact. |
 
 ## Secrets
 
@@ -48,7 +51,15 @@ release needs the `ANDROID_*` secrets in
 
 ## Outputs
 
-None.
+Empty when no release was built.
+
+| Output | Description |
+| --- | --- |
+| `android-artifact-name` | Artifact that holds the signed APK. |
+| `android-application-id` | Application ID that was built. |
+| `android-version-code` | Android version code. |
+| `android-version-name` | Android version name. |
+| `android-api-url` | API address built into the app. |
 
 ## Permissions
 

@@ -1,12 +1,12 @@
 # mobile-android-release.yml
 
-Builds a React Native app in release mode and signs it as an installable APK.
+Builds a React Native or Expo app in release mode and signs it as an installable APK.
 The build job runs the app's code without any signing secret. A second job
 signs the result with Android SDK tools only.
 
 - Source: `.github/workflows/mobile-android-release.yml`
 - Trigger: `workflow_call`
-- Used by: [service-react-native.yml](service-react-native.md). Not called by the staged generator.
+- Used by: [service-react-native.yml](service-react-native.md), [service-expo.yml](service-expo.md). Not called by the staged generator.
 
 ## Inputs
 
@@ -22,6 +22,8 @@ signs the result with Android SDK tools only.
 | `version-name` | string | no | `""` | Version shown to users. Empty uses `version` in `package.json`. |
 | `node-version` | number | no | `24` | Node.js version. |
 | `java-version` | string | no | `17` | Temurin JDK version. |
+| `android-runner` | string | no | `ubuntu-latest` | Runner label for the Android builds. Ignored in public repositories. See [Android build machine](../android-build-machine.md). |
+| `artifact-retention-days` | number | no | `30` | Days GitHub keeps the signed APK artifact. |
 
 ## Secrets
 
@@ -50,12 +52,12 @@ Workflow: `contents: read`.
 
 | Job | Runs when | What it does |
 | --- | --- | --- |
-| `build` | always | Resolves the application ID and version, installs dependencies, runs `:app:assembleRelease` and uploads the unsigned APK for one day. |
-| `sign` | `build` succeeded | Checks the APK has the requested ID, version and API address and is not debuggable, aligns it for 16 KB pages, signs it, verifies the signature and uploads it with a SHA-256 file for 30 days. |
+| `build` | always | Resolves the application ID and version, installs dependencies, runs `expo prebuild` when `android/` is missing, runs `:app:assembleRelease` and uploads the unsigned APK for one day. |
+| `sign` | `build` succeeded | Checks the APK has the requested ID, version and API address and is not debuggable, aligns it for 16 KB pages, signs it, verifies the signature and uploads it with a SHA-256 file. |
 
 ## Branches
 
-| Branch | Application ID | API address | `RN_PUBLIC_APP_ENV` |
+| Branch | Application ID | API address | `*_PUBLIC_APP_ENV` |
 | --- | --- | --- | --- |
 | `dev` | `<application-id>.dev` | `api-url-dev` | `development` |
 | `uat` | `<application-id>.uat` | `api-url-uat` | `staging` |
@@ -67,6 +69,8 @@ The release fails when the address for its branch is empty, is not `https`, has 
 login or query, or is an `example.com` address.
 
 ## App requirements
+
+### React Native
 
 `android/app/build.gradle` must read these Gradle properties. The React Native
 starter already does.
@@ -82,6 +86,21 @@ The JavaScript must also take `RN_PUBLIC_API_BASE_URL` and `RN_PUBLIC_APP_ENV` f
 the build environment. The starter does this in `babel.config.js` with
 `babel-plugin-transform-inline-environment-variables`. The `sign` job fails when the
 address is not in the APK.
+
+### Expo
+
+No Expo account is needed. `app.config` must read these environment variables. The Expo
+starter already does.
+
+| Variable | Sets |
+| --- | --- |
+| `ALPHACI_APPLICATION_ID` | `android.package` |
+| `ALPHACI_VERSION_CODE` | `android.versionCode` |
+| `ALPHACI_VERSION_NAME` | `version` |
+| `EXPO_PUBLIC_API_BASE_URL`, `EXPO_PUBLIC_APP_ENV` | Read by the app code. Expo writes them in at build time. |
+
+An app that commits its `android/` directory follows the React Native rules for the ID
+and version. Expo signs its build with the debug key, which the `sign` job replaces.
 
 ## Example
 
@@ -108,4 +127,5 @@ jobs:
   installed one.
 - `secrets: inherit` works only when the calling repository belongs to the same
   organization or enterprise. Pass the secrets by name otherwise.
+- [mobile-release-publish.yml](mobile-release-publish.md) saves the APK for good.
 - Google Play upload is not part of this workflow.

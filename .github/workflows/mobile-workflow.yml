@@ -44,6 +44,16 @@ on:
         type: boolean
         default: true
         description: "Run security scanning"
+      enable-secret-scan:
+        required: false
+        type: boolean
+        default: true
+        description: "Fail when a password or key is found in the code"
+      android-runner:
+        required: false
+        type: string
+        default: "ubuntu-latest"
+        description: "Runner label for the Android builds. Your own machine works for private repositories only"
       enable-governance:
         required: false
         type: boolean
@@ -214,6 +224,37 @@ jobs:
           }
           NODE
 
+      - name: Setup Node.js ${{ inputs.node-version }}
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ inputs.node-version }}
+
+      - name: Type check
+        run: |
+          if [ -f yarn.lock ]; then
+            corepack enable
+            yarn install --frozen-lockfile --ignore-scripts
+          elif [ -f pnpm-lock.yaml ]; then
+            corepack enable
+            pnpm install --frozen-lockfile --ignore-scripts
+          elif [ -f package-lock.json ] || [ -f npm-shrinkwrap.json ]; then
+            npm ci --ignore-scripts --no-audit --no-fund
+          else
+            echo "::warning::No package-lock.json, so this run is not reproducible. Commit a lockfile."
+            npm install --no-audit --no-fund --ignore-scripts --before="$(node -p 'new Date(Date.now() - 864e5).toISOString()')"
+          fi
+
+          # Expo creates this git-ignored file the first time the app starts.
+          if [ ! -f expo-env.d.ts ]; then
+            echo '/// <reference types="expo/types" />' > expo-env.d.ts
+          fi
+
+          if jq -e '.scripts.typecheck' package.json >/dev/null; then
+            npm run typecheck
+          else
+            npx tsc --noEmit
+          fi
+
   # â”€â”€ Stage 1A: Unit Tests (Jest) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   mobile-unit-tests:
     name: "Mobile â€” Jest Unit Tests"
@@ -245,25 +286,53 @@ jobs:
       working-directory: ${{ inputs.system-dir }}
       system-name: ${{ inputs.system-name }}
       node-version: ${{ inputs.node-version }}
-      # Keep test branch unblocked by HIGH findings; enforce HIGH on uat/main.
-      fail-on-high: ${{ github.ref_name != 'test' && github.base_ref != 'test' }}
+      fail-on-high: true
+
+  mobile-secrets:
+    name: "Mobile Secret Scan"
+    if: ${{ inputs.enable-secret-scan }}
+    uses: ./.github/workflows/gitleaks-scan.yml
+    with:
+      working-directory: ${{ inputs.system-dir }}
+      system-name: ${{ inputs.system-name }}
 
   # â”€â”€ Stage 2A: Local Android Build â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   android-build:
     name: "Android App Build (.apk)"
-    needs: [expo-typescript-standard, mobile-unit-tests, mobile-lint, mobile-security]
+    needs: [expo-typescript-standard, mobile-unit-tests, mobile-lint, mobile-security, mobile-secrets]
     if: |
       always() &&
       inputs.enable-android-build &&
       !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
-    runs-on: ubuntu-latest
+    # Your own machine is used for private repositories only. In a public one,
+    # anyone could open a pull request whose code runs on it.
+    runs-on: ${{ github.event.repository.private && inputs.android-runner || 'ubuntu-latest' }}
     timeout-minutes: 60
     defaults:
       run:
         working-directory: ./${{ inputs.system-dir }}
     steps:
+      - name: Check the build machine
+        if: ${{ runner.environment == 'self-hosted' }}
+        working-directory: .
+        run: |
+          MISSING=""
+          for TOOL in git curl unzip jq python3 perl; do
+            command -v "${TOOL}" >/dev/null || MISSING="${MISSING} ${TOOL}"
+          done
+          if [ -n "${MISSING}" ]; then
+            echo "::error::The build machine is missing:${MISSING}. See docs/android-build-machine.md."
+            exit 1
+          fi
+          if [ ! -d "${ANDROID_HOME:-}/platform-tools" ]; then
+            echo "::error::ANDROID_HOME does not point to an Android SDK on the build machine. See docs/android-build-machine.md."
+            exit 1
+          fi
+
       - name: Checkout Code
         uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Detect package manager
         id: detect-pm
@@ -340,12 +409,32 @@ jobs:
           fi
 
       - name: Ensure Android Native Project
+        id: native
         run: |
           if [ ! -d "android" ]; then
-            CI=1 npx expo prebuild --platform android
+            CI=1 npx expo prebuild --platform android --no-install
+            echo "generated=true" >> "$GITHUB_OUTPUT"
           fi
 
+      # Without this the test APK opens to an error screen, because debug builds
+      # expect a development server.
+      - name: Bundle the app into the test build
+        run: |
+          python3 <<'PY'
+          from pathlib import Path
+
+          path = Path("android/app/build.gradle")
+          content = path.read_text(encoding="utf-8")
+          if "debuggableVariants = []" not in content:
+              needle = "react {\n"
+              if needle not in content:
+                  raise SystemExit(f"Unable to find a react {{ block in {path}.")
+              path.write_text(content.replace(needle, needle + "    debuggableVariants = []\n", 1), encoding="utf-8")
+          PY
+
+      # A generated project already has the Kotlin version its Expo SDK needs.
       - name: Ensure Kotlin Version Fallback
+        if: ${{ steps.native.outputs.generated != 'true' }}
         run: |
           if [ -f "android/gradle.properties" ]; then
             if grep -q '^kotlinVersion=' android/gradle.properties; then
@@ -362,6 +451,9 @@ jobs:
         with:
           distribution: "temurin"
           java-version: ${{ inputs.java-version }}
+
+      - name: Setup Gradle Cache
+        uses: gradle/actions/setup-gradle@v5
 
       - name: Build Android app binary
         env:
@@ -416,12 +508,13 @@ jobs:
         with:
           name: ${{ inputs.system-name }}-android-maestro-build
           path: ${{ steps.archive-android.outputs.artifact_path }}
-          retention-days: 14
+          # Maestro reads this in the same run. It is large, so it is not kept.
+          retention-days: 1
 
   # â”€â”€ Stage 2B: Local iOS Build â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   ios-build:
     name: "iOS Simulator App Build (.app)"
-    needs: [expo-typescript-standard, mobile-unit-tests, mobile-lint, mobile-security]
+    needs: [expo-typescript-standard, mobile-unit-tests, mobile-lint, mobile-security, mobile-secrets]
     if: |
       always() &&
       inputs.enable-ios-build &&

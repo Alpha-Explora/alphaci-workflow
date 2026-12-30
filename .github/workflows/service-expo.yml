@@ -108,6 +108,67 @@ on:
         type: string
         default: ""
         description: "Optional URL re-used by the production gate"
+      enable-android-release:
+        required: false
+        type: boolean
+        default: false
+        description: "Build a signed Android release after the checks pass"
+      android-application-id:
+        required: false
+        type: string
+        default: ""
+        description: "Production Android application ID (required for a release)"
+      mobile-api-url-dev:
+        required: false
+        type: string
+        default: ""
+        description: "API address built into dev releases"
+      mobile-api-url-uat:
+        required: false
+        type: string
+        default: ""
+        description: "API address built into uat releases"
+      mobile-api-url-main:
+        required: false
+        type: string
+        default: ""
+        description: "API address built into main releases"
+      android-release-format:
+        required: false
+        type: string
+        default: "apk"
+        description: "Android release format. Only apk is supported"
+      enable-secret-scan:
+        required: false
+        type: boolean
+        default: true
+        description: "Fail when a password or key is found in the code"
+      android-runner:
+        required: false
+        type: string
+        default: "ubuntu-latest"
+        description: "Runner label for the Android builds. Your own machine works for private repositories only"
+      android-artifact-retention-days:
+        required: false
+        type: number
+        default: 30
+        description: "Days GitHub keeps the signed APK artifact"
+    outputs:
+      android-artifact-name:
+        description: "Artifact that holds the signed APK. Empty when no release was built"
+        value: ${{ jobs.android-release.outputs.artifact-name }}
+      android-application-id:
+        description: "Application ID that was built"
+        value: ${{ jobs.android-release.outputs.application-id }}
+      android-version-code:
+        description: "Android version code that was built"
+        value: ${{ jobs.android-release.outputs.version-code }}
+      android-version-name:
+        description: "Android version name that was built"
+        value: ${{ jobs.android-release.outputs.version-name }}
+      android-api-url:
+        description: "API address built into the app"
+        value: ${{ jobs.android-release.outputs.api-url }}
 
 permissions:
   contents: read
@@ -124,6 +185,8 @@ jobs:
       coverage-threshold: ${{ inputs.coverage-threshold }}
       enable-lint: ${{ inputs.enable-lint }}
       enable-security-scan: ${{ inputs.enable-security-scan }}
+      enable-secret-scan: ${{ inputs.enable-secret-scan }}
+      android-runner: ${{ inputs.android-runner }}
       enable-android-build: ${{ inputs.enable-android-build }}
       enable-ios-build: ${{ inputs.enable-ios-build }}
       enable-maestro: ${{ inputs.enable-maestro }}
@@ -135,6 +198,28 @@ jobs:
       ios-runner: ${{ inputs.ios-runner }}
       ios-xcode-version: ${{ inputs.ios-xcode-version }}
       ios-xcode-fallbacks: ${{ inputs.ios-xcode-fallbacks }}
+    secrets: inherit
+
+  android-release:
+    name: "Expo Android Release"
+    if: >-
+      inputs.enable-android-release &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      contains(fromJSON('["dev", "uat", "main"]'), github.ref_name)
+    needs: [mobile]
+    uses: ./.github/workflows/mobile-android-release.yml
+    with:
+      system-dir: ${{ inputs.service-path }}
+      system-name: ${{ inputs.service-name }}
+      application-id: ${{ inputs.android-application-id }}
+      release-format: ${{ inputs.android-release-format }}
+      api-url-dev: ${{ inputs.mobile-api-url-dev }}
+      api-url-uat: ${{ inputs.mobile-api-url-uat }}
+      api-url-main: ${{ inputs.mobile-api-url-main }}
+      android-runner: ${{ inputs.android-runner }}
+      artifact-retention-days: ${{ inputs.android-artifact-retention-days }}
+      node-version: ${{ inputs.node-version }}
+      java-version: ${{ inputs.java-version }}
     secrets: inherit
 
   eas-build:

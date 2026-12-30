@@ -6,7 +6,7 @@ uploaded. The check is language-agnostic.
 
 - Source: `.github/workflows/gitleaks-scan.yml`
 - Trigger: `workflow_call`
-- Used by: generated `10-alphaci-quality.yml` (.NET stack, job `secrets`)
+- Used by: generated `10-alphaci-quality.yml` (.NET stack, job `secrets`), [mobile-react-native.yml](mobile-react-native.md) and [mobile-workflow.yml](mobile-workflow.md)
 
 ## Inputs
 
@@ -65,3 +65,5 @@ jobs:
   `false` elsewhere.
 - Artifact: `gitleaks-report-<system-name>` (7 days, redacted), only when
   findings are not `0`.
+- Gitleaks reads `.gitleaks.toml` from the scanned directory. The mobile starters use it to
+  allow Firebase client settings, which ship inside the app.

@@ -6,7 +6,7 @@
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",
-    "ios:prebuild": "expo prebuild --platform ios --non-interactive",
+    "ios:prebuild": "expo prebuild --platform ios",
     "ios:build": "expo run:ios",
     "web": "expo start --web",
     "doctor": "npx expo-doctor",
@@ -15,7 +15,7 @@
     "lint": "eslint . --max-warnings=0",
     "typecheck": "tsc --noEmit",
     "verify": "npm run lint && npm run typecheck && npm test && npm run doctor",
-    "android:prebuild": "expo prebuild --platform android --non-interactive",
+    "android:prebuild": "expo prebuild --platform android",
     "maestro:validate": "tsx ./scripts/validate-maestro-flows.ts",
     "maestro:test": "maestro test .maestro",
     "maestro:test:android": "maestro test .maestro/smoke-android.yaml",
@@ -25,32 +25,34 @@
   "dependencies": {
     "@react-navigation/native": "^7.2.0",
     "@react-navigation/native-stack": "^7.14.7",
-    "expo": "~55.0.8",
-    "expo-build-properties": "^55.0.10",
-    "expo-constants": "~55.0.9",
-    "expo-status-bar": "~55.0.4",
-    "react": "19.2.0",
-    "react-native": "0.83.2",
-    "react-native-safe-area-context": "~5.6.2",
-    "react-native-screens": "~4.23.0"
+    "expo": "~58.1.5",
+    "expo-constants": "~58.0.16",
+    "expo-status-bar": "~58.0.6",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.31.0"
   },
   "devDependencies": {
-    "@types/jest": "~29.5.14",
+    "@types/jest": "30.0.0",
     "@types/node": "^25.5.0",
-    "@types/react": "~19.2.14",
+    "@types/react": "~19.3.0",
     "@typescript-eslint/parser": "^8.57.2",
     "eslint": "^9.39.4",
-    "eslint-config-expo": "^55.0.0",
+    "eslint-config-expo": "~58.0.4",
     "eslint-import-resolver-typescript": "^4.4.4",
-    "jest": "~29.7.0",
-    "jest-expo": "~55.0.11",
+    "jest": "~30.5.2",
+    "jest-expo": "~58.0.18",
     "jiti": "^2.6.1",
     "ts-node": "^10.9.2",
     "tsx": "^4.21.0",
-    "typescript": "~5.9.2"
+    "typescript": "~6.0.3"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "parse5": "8.1.1"
+  }
 }
