@@ -73,6 +73,7 @@ Files rendered from `workflow-templates/customer/` read different names.
 | `UAT_BASE_URL`, `UAT_HEALTHCHECK_URL`, `UAT_COMMAND`, `UAT_DEPLOY_COMMAND`, `REQUIRE_UAT_APPROVAL` | variables | **Customer** | the UAT stage of the `*-service-pipeline` templates |
 | `REQUIRE_PRODUCTION_APPROVAL`, `PRODUCTION_STAGING_URL` | variables | **Customer** | `production-gate.yml` through the service pipelines |
 | `EAS_BUILD_COMMAND` | variable | **Customer** | `expo-service-pipeline` |
+| `MOBILE_APP_PATH` | variable | **AlphaCI** | the React Native and Expo pipelines: the folder of the app, in a repository with several. Unset finds the app by itself |
 | `ANDROID_RELEASE_ENABLED`, `ANDROID_APPLICATION_ID` | variables | **Customer** | the React Native and Expo pipelines: `true` turns on the signed APK, built under this application ID |
 | `MOBILE_API_URL_DEV`, `MOBILE_API_URL_UAT`, `MOBILE_API_URL_MAIN` | variables | **Customer** | the React Native and Expo pipelines: the `https` API address built into each release, one for each branch |
 | `ANDROID_RUNNER` | variable | **Customer** | the same pipelines: the label of your own [Android build machine](android-build-machine.md). Unset uses GitHub |

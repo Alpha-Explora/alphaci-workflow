@@ -70,7 +70,7 @@ jobs:
         uses: Alpha-Explora/alphaci-workflow/.github/actions/discover-service@internal-v1
         with:
           stack: expo
-          service-path: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.service_path || '' }}
+          service-path: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.service_path || vars.MOBILE_APP_PATH || '' }}
           service-name: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.service_name || '' }}
 
   pipeline:
