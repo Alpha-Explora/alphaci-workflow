@@ -53,7 +53,7 @@ Workflow: `contents: read`.
 | Job | Runs when | What it does |
 | --- | --- | --- |
 | `build` | always | Resolves the application ID and version, installs dependencies, runs `expo prebuild` when `android/` is missing, runs `:app:assembleRelease` and uploads the unsigned APK for one day. |
-| `sign` | `build` succeeded | Checks the APK has the requested ID, version and API address and is not debuggable, aligns it for 16 KB pages, signs it, verifies the signature and uploads it with a SHA-256 file. |
+| `sign` | `build` succeeded | Warns about libraries without 16 KB page support, checks the APK has the requested ID, version and API address and is not debuggable, aligns it for 16 KB pages, signs it, verifies the signature and uploads it with a SHA-256 file. |
 
 ## Branches
 
@@ -122,6 +122,9 @@ jobs:
 - The version code is the run number times 100 plus the run attempt. It restarts
   if the calling workflow file is renamed, and Android then refuses the update.
 - The API address can be read from the APK. Do not put a key or password in it.
+- A warning about 16 KB memory pages names the 64-bit libraries that need an
+  update. The APK is still released, but it does not work on phones with 16 KB
+  pages, and Google Play refuses it. Update the package that ships the library.
 - Changing an address needs a new release. Installed apps keep the old one.
 - Keep a backup of the keystore. Without it, a new APK cannot update an
   installed one.

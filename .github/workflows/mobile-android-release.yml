@@ -298,6 +298,37 @@ jobs:
           name: ${{ inputs.system-name }}-android-unsigned
           path: unsigned
 
+      - name: Check 16 KB page support
+        run: |
+          # Phones with 16 KB memory pages cannot load a 64-bit library built for
+          # 4 KB pages, and Google Play refuses the app. A warning only, because
+          # the APK still installs on other phones.
+          mkdir -p libs
+          # Status 11 means the APK has no library for one of the two.
+          STATUS=0
+          unzip -q unsigned/app.apk 'lib/arm64-v8a/*.so' 'lib/x86_64/*.so' -d libs || STATUS=$?
+          if [ "${STATUS}" -ne 0 ] && [ "${STATUS}" -ne 11 ]; then
+            echo "::error::The APK could not be opened to check its libraries."
+            exit 1
+          fi
+          TOTAL=0
+          BAD=""
+          while IFS= read -r LIB; do
+            TOTAL=$(( TOTAL + 1 ))
+            ALIGNS="$(readelf -lW "${LIB}" 2>/dev/null | awk '$1 == "LOAD" { print $NF }' || true)"
+            OK=true
+            [ -n "${ALIGNS}" ] || OK=false
+            for ALIGN in ${ALIGNS}; do
+              [ "$(( ALIGN ))" -ge 16384 ] || OK=false
+            done
+            [ "${OK}" = "true" ] || BAD="${BAD} ${LIB#libs/lib/}"
+          done < <(find libs -type f -name '*.so' | sort)
+          if [ -n "${BAD}" ]; then
+            echo "::warning::These libraries do not support 16 KB memory pages:${BAD}. Update the packages that ship them. See docs/workflows/mobile-android-release.md."
+          else
+            echo "All ${TOTAL} 64-bit libraries support 16 KB memory pages."
+          fi
+
       - name: Sign and verify
         id: sign
         env:
