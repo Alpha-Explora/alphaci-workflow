@@ -746,6 +746,15 @@ jobs:
           echo "maestro_status=1" >> "$GITHUB_OUTPUT"
           echo "❌ Android Maestro execution failed in both attempts before producing a status output."
 
+      - name: Upload Maestro screenshots
+        if: ${{ always() && steps.maestro-android-run.outputs.maestro_status != '0' }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: ${{ inputs.system-name }}-maestro-android-screens
+          path: ~/.maestro/tests
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Upload Maestro Android run log
         if: ${{ always() }}
         uses: actions/upload-artifact@v6

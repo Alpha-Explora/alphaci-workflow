@@ -64,3 +64,5 @@ jobs:
 - The Maestro command stops after 900 seconds.
 - With `skip-build: false`, the default build command expects `gradlew` in
   `working-directory`.
+- When a flow fails, the screenshots Maestro took are uploaded as
+  `<system-name>-maestro-android-screens` for seven days.

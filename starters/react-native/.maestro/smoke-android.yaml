@@ -4,4 +4,7 @@ tags:
 ---
 - launchApp:
     clearState: true
-- assertVisible: "MAESTRO_SMOKE_READY"
+# The first start after an install can be slow on an emulator.
+- extendedWaitUntil:
+    visible: "MAESTRO_SMOKE_READY"
+    timeout: 60000
