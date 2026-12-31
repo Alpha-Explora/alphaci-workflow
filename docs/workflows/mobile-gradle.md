@@ -18,6 +18,7 @@ project, and uploads the APK and AAB.
 | `project-type` | string | no | `auto` | `auto`, `react-native` or `kotlin`. `auto` picks `react-native` when `package.json` exists. |
 | `gradle-task` | string | no | `assembleDebug` | Gradle task, run as `./gradlew <task> --no-daemon --stacktrace --warning-mode all`. |
 | `android-build-command` | string | no | `""` | Full build command override, run from the Gradle wrapper directory. |
+| `app-settings` | string | no | `""` | Public settings built into the app. One `EXPO_PUBLIC_NAME=value` or `RN_PUBLIC_NAME=value` a line. See [App settings](mobile-android-release.md#app-settings). |
 | `enable-docker-build` | boolean | no | `false` | Not used. |
 | `docker-image-name` | string | no | `""` | Not used. |
 | `dockerfile-path` | string | no | `Dockerfile` | Not used. |

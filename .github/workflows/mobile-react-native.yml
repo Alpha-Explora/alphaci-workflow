@@ -78,6 +78,11 @@ on:
         type: boolean
         default: true
         description: "Run Maestro iOS E2E tests"
+      app-settings:
+        required: false
+        type: string
+        default: ""
+        description: "Public settings built into the app, one EXPO_PUBLIC_NAME=value or RN_PUBLIC_NAME=value a line"
       maestro-test-command:
         required: false
         type: string
@@ -302,6 +307,7 @@ jobs:
       gradle-task: "assembleDebug"
       android-runner: ${{ inputs.android-runner }}
       android-build-command: ${{ inputs.android-build-command }}
+      app-settings: ${{ inputs.app-settings }}
       upload-artifact: true
 
   ios-build:

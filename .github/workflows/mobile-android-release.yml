@@ -32,6 +32,11 @@ on:
         type: string
         default: ""
         description: "API address built into main releases"
+      app-settings:
+        required: false
+        type: string
+        default: ""
+        description: "Public settings built into the app, one EXPO_PUBLIC_NAME=value or RN_PUBLIC_NAME=value a line"
       release-format:
         required: false
         type: string
@@ -212,6 +217,41 @@ jobs:
               echo "${PREFIX}_APP_ENV=${APP_ENV}"
             done
           } >> "$GITHUB_ENV"
+
+      - name: Load the app settings
+        if: ${{ inputs.app-settings != '' }}
+        env:
+          APP_SETTINGS: ${{ inputs.app-settings }}
+        run: |
+          # These end up readable inside the app, so only public names are allowed.
+          NUMBER=0
+          while IFS= read -r LINE || [ -n "${LINE}" ]; do
+            NUMBER=$(( NUMBER + 1 ))
+            LINE="${LINE%$'\r'}"
+            [[ "${LINE}" =~ ^[[:space:]]*(#.*)?$ ]] && continue
+            NAME="${LINE%%=*}"
+            VALUE="${LINE#*=}"
+            if [ "${NAME}" = "${LINE}" ] || ! [[ "${NAME}" =~ ^(EXPO|RN)_PUBLIC_[A-Z0-9_]+$ ]]; then
+              echo "::error::App settings, line ${NUMBER}: use EXPO_PUBLIC_NAME=value or RN_PUBLIC_NAME=value."
+              exit 1
+            fi
+            case "${NAME#*_PUBLIC_}" in
+              API_BASE_URL | APP_ENV)
+                echo "::error::App settings: AlphaCI sets ${NAME}. Use the MOBILE_API_URL variables for the API address."
+                exit 1
+                ;;
+            esac
+            PAYLOAD=""
+            if [[ "${VALUE}" == eyJ*.*.* ]]; then
+              PAYLOAD="$(cut -d. -f2 <<< "${VALUE}" | tr '_-' '/+' | base64 --decode 2>/dev/null || true)"
+            fi
+            if [[ "${VALUE}" == sb_secret_* || "${PAYLOAD}" == *'"service_role"'* ]]; then
+              echo "::error::App settings: ${NAME} holds a Supabase secret key. Anyone can read it in the app. Use the publishable or anon key."
+              exit 1
+            fi
+            echo "${LINE}" >> "$GITHUB_ENV"
+            echo "Using ${NAME}"
+          done <<< "${APP_SETTINGS}"
 
       - name: Setup Node.js ${{ inputs.node-version }}
         uses: actions/setup-node@v6

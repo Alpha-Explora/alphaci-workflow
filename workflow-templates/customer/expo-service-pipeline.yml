@@ -91,6 +91,8 @@ jobs:
       mobile-api-url-dev: ${{ vars.MOBILE_API_URL_DEV || '' }}
       mobile-api-url-uat: ${{ vars.MOBILE_API_URL_UAT || '' }}
       mobile-api-url-main: ${{ vars.MOBILE_API_URL_MAIN || '' }}
+      # MOBILE_ENV_DEV, MOBILE_ENV_UAT or MOBILE_ENV_MAIN. A pull request uses its target branch.
+      app-settings: ${{ vars[format('MOBILE_ENV_{0}', github.base_ref || github.ref_name)] || '' }}
       android-artifact-retention-days: 1
       android-runner: ${{ vars.ANDROID_RUNNER || 'ubuntu-latest' }}
       # iOS builds use macOS machines, which use up GitHub minutes much faster.

@@ -38,6 +38,7 @@ optional production approval gate.
 | `mobile-api-url-dev` | string | no | `""` | API address for `dev` releases. |
 | `mobile-api-url-uat` | string | no | `""` | API address for `uat` releases. |
 | `mobile-api-url-main` | string | no | `""` | API address for `main` releases. |
+| `app-settings` | string | no | `""` | Public settings built into the app. One `EXPO_PUBLIC_NAME=value` or `RN_PUBLIC_NAME=value` a line. See [App settings](mobile-android-release.md#app-settings). |
 | `android-release-format` | string | no | `apk` | Only `apk` is supported. |
 | `enable-secret-scan` | boolean | no | `true` | Run `gitleaks-scan.yml`. |
 | `android-runner` | string | no | `ubuntu-latest` | Runner label for the Android builds. Ignored in public repositories. See [Android build machine](../android-build-machine.md). |

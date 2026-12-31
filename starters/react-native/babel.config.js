@@ -21,7 +21,7 @@ module.exports = api => {
   if (!api.env('test')) {
     plugins.push([
       'transform-inline-environment-variables',
-      {include: ['RN_PUBLIC_APP_NAME', 'RN_PUBLIC_APP_ENV', 'RN_PUBLIC_API_BASE_URL']},
+      {include: Object.keys(process.env).filter(name => name.startsWith('RN_PUBLIC_'))},
     ]);
   }
 

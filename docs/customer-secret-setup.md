@@ -76,6 +76,7 @@ Files rendered from `workflow-templates/customer/` read different names.
 | `MOBILE_APP_PATH` | variable | **AlphaCI** | the React Native and Expo pipelines: the folder of the app, in a repository with several. Unset finds the app by itself |
 | `ANDROID_RELEASE_ENABLED`, `ANDROID_APPLICATION_ID` | variables | **Customer** | the React Native and Expo pipelines: `true` turns on the signed APK, built under this application ID |
 | `MOBILE_API_URL_DEV`, `MOBILE_API_URL_UAT`, `MOBILE_API_URL_MAIN` | variables | **Customer** | the React Native and Expo pipelines: the `https` API address built into each release, one for each branch |
+| `MOBILE_ENV_DEV`, `MOBILE_ENV_UAT`, `MOBILE_ENV_MAIN` | variables | **Customer** | the React Native and Expo pipelines: other public settings built into the app, one `EXPO_PUBLIC_NAME=value` a line. See [App settings](workflows/mobile-android-release.md#app-settings) |
 | `ANDROID_RUNNER` | variable | **Customer** | the same pipelines: the label of your own [Android build machine](android-build-machine.md). Unset uses GitHub |
 | `IOS_BUILD_ENABLED` | variable | **Customer** | the same pipelines: `true` turns on the iOS build and tests |
 | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | secrets | **Customer** | `mobile-android-release.yml`, to sign the APK. `ANDROID_KEY_PASSWORD` defaults to the keystore password |

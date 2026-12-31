@@ -133,6 +133,11 @@ on:
         type: string
         default: ""
         description: "API address built into main releases"
+      app-settings:
+        required: false
+        type: string
+        default: ""
+        description: "Public settings built into the app, one EXPO_PUBLIC_NAME=value or RN_PUBLIC_NAME=value a line"
       android-release-format:
         required: false
         type: string
@@ -192,6 +197,7 @@ jobs:
       enable-maestro: ${{ inputs.enable-maestro }}
       enable-maestro-ios: ${{ inputs.enable-maestro-ios }}
       android-build-command: ${{ inputs.android-build-command }}
+      app-settings: ${{ inputs.app-settings }}
       maestro-test-command: ${{ inputs.maestro-test-command }}
       ios-build-command: ${{ inputs.ios-build-command }}
       maestro-ios-test-command: ${{ inputs.maestro-ios-test-command }}
@@ -216,6 +222,7 @@ jobs:
       api-url-dev: ${{ inputs.mobile-api-url-dev }}
       api-url-uat: ${{ inputs.mobile-api-url-uat }}
       api-url-main: ${{ inputs.mobile-api-url-main }}
+      app-settings: ${{ inputs.app-settings }}
       android-runner: ${{ inputs.android-runner }}
       artifact-retention-days: ${{ inputs.android-artifact-retention-days }}
       node-version: ${{ inputs.node-version }}

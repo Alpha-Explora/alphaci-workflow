@@ -27,6 +27,7 @@ and an iOS simulator against those builds.
 | `enable-maestro` | boolean | no | `true` | Run Maestro on Android. Needs a successful Android build. |
 | `enable-maestro-ios` | boolean | no | `true` | Run Maestro on iOS. Needs a successful iOS build. |
 | `android-build-command` | string | no | `./gradlew :app:assembleDebug` | Android build command, run from `system-dir`. |
+| `app-settings` | string | no | `""` | Public settings built into the app. One `EXPO_PUBLIC_NAME=value` or `RN_PUBLIC_NAME=value` a line. See [App settings](mobile-android-release.md#app-settings). |
 | `maestro-test-command` | string | no | `maestro test .maestro` | Maestro Android command. |
 | `ios-build-command` | string | no | `""` | iOS build command override. Empty runs `xcodebuild` for the resolved scheme. |
 | `maestro-ios-test-command` | string | no | `maestro test .maestro` | Maestro iOS command. |

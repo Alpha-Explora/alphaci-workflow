@@ -19,6 +19,7 @@ on an Android emulator and an iOS simulator against those builds.
 | `node-version` | number | no | `24` | Node.js version. |
 | `java-version` | string | no | `17` | JDK version for the Android build and Maestro Android. |
 | `android-build-command` | string | no | `./gradlew assembleDebug --no-daemon --stacktrace --warning-mode all` | Android build command, run from the Gradle wrapper directory. |
+| `app-settings` | string | no | `""` | Public settings built into the app. One `EXPO_PUBLIC_NAME=value` or `RN_PUBLIC_NAME=value` a line. See [App settings](mobile-android-release.md#app-settings). |
 | `coverage-threshold` | number | no | `80` | Minimum line coverage passed to `mobile-tests.yml`. |
 | `enable-lint` | boolean | no | `true` | Run `lint-check.yml`. |
 | `enable-security-scan` | boolean | no | `true` | Run `security-scan.yml`. |

@@ -18,6 +18,7 @@ signs the result with Android SDK tools only.
 | `api-url-dev` | string | no | `""` | API address for `dev` releases. |
 | `api-url-uat` | string | no | `""` | API address for `uat` releases. |
 | `api-url-main` | string | no | `""` | API address for `main` releases. |
+| `app-settings` | string | no | `""` | Public settings built into the app. One `EXPO_PUBLIC_NAME=value` or `RN_PUBLIC_NAME=value` a line. See [App settings](#app-settings). |
 | `release-format` | string | no | `apk` | Only `apk` is supported. |
 | `version-name` | string | no | `""` | Version shown to users. Empty uses `version` in `package.json`. |
 | `node-version` | number | no | `24` | Node.js version. |
@@ -67,6 +68,33 @@ Any other branch fails. The separate IDs let one phone hold all three builds.
 
 The release fails when the address for its branch is empty, is not `https`, has a
 login or query, or is an `example.com` address.
+
+## App settings
+
+An app that needs more than the API address, such as a Supabase address or a map key,
+takes it from `app-settings`. The Expo and React Native templates fill it from one
+repository variable for each branch:
+
+| Branch | Variable |
+| --- | --- |
+| `dev` | `MOBILE_ENV_DEV` |
+| `uat` | `MOBILE_ENV_UAT` |
+| `main` | `MOBILE_ENV_MAIN` |
+
+```text
+# One setting a line
+EXPO_PUBLIC_SUPABASE_URL=https://project.supabase.co
+EXPO_PUBLIC_SUPABASE_ANON_KEY=the-anon-key
+```
+
+A pull request uses the variable of its target branch. The test build for the emulator
+gets the same settings. A branch without its variable gets none, and never those of
+another branch.
+
+Anyone can read these values in the app, so the build stops on a name without the
+`EXPO_PUBLIC_` or `RN_PUBLIC_` prefix and on a Supabase secret or service role key.
+It also stops on `API_BASE_URL` and `APP_ENV`, which AlphaCI sets. A React Native app
+must list the names in `babel.config.js`. The starter includes every `RN_PUBLIC_` name.
 
 ## App requirements
 
